@@ -1,0 +1,30 @@
+import {flatBattleFixture} from '../support/battle-config.mjs';
+import assert from 'node:assert/strict';
+import {spawn} from 'node:child_process';
+import {mkdtemp, writeFile, rm, readFile} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import net from 'node:net';
+import {setTimeout as delay} from 'node:timers/promises';
+const dir=await mkdtemp(join(tmpdir(),'cg-config-'));
+const path=join(dir,'battle.json');
+const defaults=flatBattleFixture(JSON.parse(await readFile('server/config/battle.json','utf8'))); await writeFile(path,JSON.stringify({...defaults,width:300,height:120,player_hit_radius:7,player_speed:24,player_max_health:120,test_keep_cost:3,test_keep_windup:1.5,test_deck:['test_keep','test_keep','test_keep','test_keep','test_keep'],test_companions:[]}));
+const port=await new Promise((resolve,reject)=>{const s=net.createServer();s.on('error',reject);s.listen(0,'127.0.0.1',()=>{const n=s.address().port;s.close(()=>resolve(n));});});
+const server=spawn('server/target/debug/common-ground-server',[],{env:{...process.env,CG_SERVER_PORT:String(port),CG_BATTLE_CONFIG:path},stdio:['ignore','pipe','inherit']});
+let socket;
+try {
+ await Promise.race([new Promise((resolve,reject)=>{server.stdout.on('data',d=>{if(String(d).includes('listening')) resolve();});server.on('exit',()=>reject(new Error('server exited before starting')));}),delay(5000).then(()=>{throw Error('startup timeout');})]);
+ socket=new WebSocket(`ws://127.0.0.1:${port}`);const messages=[];socket.addEventListener('message',e=>{const m=JSON.parse(e.data);messages.push(m);if(m.type==='snapshot')socket.send(JSON.stringify({type:'ack',seq:m.seq,token:m.ack_token}));});
+ await new Promise((resolve,reject)=>{socket.addEventListener('open',resolve,{once:true});socket.addEventListener('error',reject,{once:true});});
+ for(let i=0;i<100 && !messages.some(x=>x.type==='snapshot');i++) await delay(20);
+ const snapshot=messages.find(x=>x.type==='snapshot');assert(snapshot);assert.equal(snapshot.width,300);assert.equal(snapshot.height,120);assert.equal(snapshot.players[0].position.x,75);assert.equal(snapshot.players[0].hit_radius,7);assert.equal(snapshot.players[0].speed,24);assert.equal(snapshot.players[0].health,120);assert.equal(snapshot.players[0].max_health,120);assert.equal(snapshot.players[0].effects.block_move,false);assert.equal(snapshot.players[0].effects.invisible,false);
+ assert(snapshot.private.hand.every(card=>card.kind==='test_keep'&&card.cost===3));assert.equal(snapshot.private.companion,null);
+ socket.send(JSON.stringify({type:'cast_card',card_id:snapshot.private.hand[0].id,x:100,y:60}));
+ for(let i=0;i<100 && !messages.some(x=>x.type==='snapshot'&&x.private?.casting);i++) await delay(20);
+ assert(messages.some(x=>x.type==='snapshot'&&x.private?.casting&&x.private.mana<3));
+ await delay(1600);
+ socket.send(JSON.stringify({type:'move',x:290,y:1000}));
+ for(let i=0;i<100 && !messages.some(x=>x.type==='snapshot'&&x.players[0].target.x===150&&x.players[0].target.y===120);i++) await delay(20);
+ assert(messages.some(x=>x.type==='snapshot'&&x.players[0].target.x===150&&x.players[0].target.y===120));
+ console.log('PASS: external battle configuration and derived half-field boundary');
+} finally {socket?.close();server.kill('SIGTERM');await rm(dir,{recursive:true,force:true});}

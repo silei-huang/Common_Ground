@@ -1,0 +1,683 @@
+html,
+body,
+#app {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  height: 100dvh;
+  overflow: hidden;
+  overscroll-behavior: none;
+  background: #102124;
+  color: #fff;
+  font: 13px system-ui;
+}
+#app {
+  position: relative;
+  box-sizing: border-box;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right)
+    env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+#field {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+#debug {
+  position: absolute;
+  z-index: 2;
+  top: env(safe-area-inset-top);
+  left: env(safe-area-inset-left);
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 3px 6px;
+  border-radius: 4px;
+  background: #071113cc;
+  font-size: 11px;
+  max-width: 35%;
+  flex-wrap: wrap;
+}
+#debug details span {
+  display: block;
+  pointer-events: none;
+  max-height: 34px;
+  overflow: auto;
+}
+#debug select {
+  font: inherit;
+  background: #263b36;
+  color: white;
+  border: 1px solid #8ba99d;
+}
+#debug:has(details[open]) {
+  max-width: min(90vw, 600px);
+  max-height: 80dvh;
+  overflow: auto;
+  align-items: flex-start;
+}
+#debug input {
+  max-width: 12em;
+  font: inherit;
+}
+#debug details button {
+  font: inherit;
+  margin: 2px;
+}
+#debug details label {
+  display: inline-block;
+  margin: 2px;
+}
+.deck-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  background: #061c1b;
+  color: #e8eeee;
+  overflow: hidden;
+  font: 24px system-ui;
+}
+.deck-overlay[hidden] {
+  display: none;
+}
+.deck-stage {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 1536px;
+  height: 706px;
+  transform-origin: center;
+  background: #071e1c;
+}
+.deck-header {
+  background: #10302d;
+  border-bottom: 2px solid #9eb4ac;
+}
+.deck-label {
+  box-sizing: border-box;
+  padding: 4px;
+  font-weight: 600;
+}
+.deck-button,
+.deck-control {
+  box-sizing: border-box;
+  border: 2px solid #9db5ab;
+  border-radius: 5px;
+  background: #112b2a;
+  color: #e8eeee;
+  font: 24px system-ui;
+  text-align: left;
+  padding: 8px;
+  cursor: pointer;
+}
+.deck-button:hover {
+  border-color: #86d7c7;
+}
+.deck-album {
+  box-sizing: border-box;
+  border: 2px solid #95aaa3;
+  border-radius: 4px;
+  background: #102a28;
+}
+.deck-card {
+  box-sizing: border-box;
+  touch-action: none;
+  cursor: pointer;
+  user-select: none;
+}
+.deck-card canvas {
+  display: block;
+  pointer-events: none;
+}
+.deck-control {
+  font-size: 20px;
+  z-index: 2;
+}
+.deck-control summary {
+  cursor: pointer;
+}
+.deck-options {
+  position: absolute;
+  z-index: 4;
+  top: 44px;
+  left: 0;
+  right: 0;
+  background: #102a28;
+  border: 1px solid #a5bbb2;
+}
+.deck-options button {
+  display: block;
+  width: 100%;
+  padding: 6px;
+  background: #102a28;
+  color: white;
+  border: 0;
+  text-align: left;
+  font: 18px system-ui;
+}
+.deck-shade {
+  background: #000a;
+  z-index: 9;
+}
+.deck-detail {
+  position: absolute;
+  left: 306px;
+  top: 121px;
+  width: 942px;
+  height: 494px;
+  background: #10302d;
+  border: 2px solid #a5bbb2;
+  border-radius: 8px;
+  box-sizing: border-box;
+  padding: 22px 60px;
+}
+.deck-detail-close {
+  position: absolute;
+  right: 12px;
+  top: 10px;
+  background: none;
+  border: 0;
+  color: white;
+  font-size: 36px;
+}
+.deck-detail-face {
+  position: absolute;
+  left: 72px;
+  top: 88px;
+  width: 220px;
+  height: 246px;
+}
+.deck-detail-info {
+  position: absolute;
+  left: 365px;
+  top: 78px;
+  width: 500px;
+}
+.deck-detail-info select {
+  font: 22px system-ui;
+  color: white;
+  background: #263b36;
+}
+.deck-error {
+  color: #ffb2a6;
+  font-size: 18px;
+}
+.launcher-page {
+  padding: 24px;
+  color: #fff;
+  max-height: 100dvh;
+  overflow: auto;
+  box-sizing: border-box;
+}
+.launcher-page h1 {
+  font-size: 24px;
+}
+.launcher-page button,
+.launcher-page input,
+.launcher-page select {
+  font: inherit;
+  margin: 4px;
+  background: #263b36;
+  color: #fff;
+  border: 1px solid #8ba99d;
+  padding: 6px;
+}
+.launcher-page details {
+  margin-top: 12px;
+}
+.launcher-page label {
+  display: inline-block;
+  margin: 4px;
+}
+.deck-empty {
+  background: #102d2b;
+  border: 2px solid #718d84;
+  border-radius: 3px;
+}
+.deck-book {
+  border: 2px solid #9db5ab;
+  border-radius: 5px;
+  background: #102a28;
+  white-space: pre;
+  font-size: 22px;
+}
+.deck-detail > h2 {
+  margin: 8px 0 0;
+  font-size: 30px;
+}
+.deck-level-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 20px;
+  font-weight: 600;
+}
+.deck-level-row select {
+  box-sizing: border-box;
+  width: 225px;
+  height: 58px;
+  padding: 8px;
+  border: 2px solid #9db5ab;
+  border-radius: 3px;
+}
+.deck-current {
+  cursor: default;
+}
+.deck-list {
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.deck-list .deck-button {
+  display: block;
+  width: 200px;
+  height: 80px;
+  margin-bottom: 25px;
+}
+.deck-list .deck-add {
+  height: 55px;
+}
+.deck-control[open] {
+  z-index: 8;
+}
+.deck-control[open] .deck-options {
+  top: auto;
+  bottom: 44px;
+  max-height: 300px;
+  overflow: auto;
+}
+.room-panel {
+  max-width: 50rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.room-panel label {
+  display: block;
+  margin: 0.6rem 0;
+}
+.room-panel input {
+  max-width: 100%;
+  box-sizing: border-box;
+}
+.room-panel button {
+  margin: 0.25rem 0.4rem 0.25rem 0;
+}
+.room-panel [hidden] {
+  display: none !important;
+}
+.equipped-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  max-width: 760px;
+  margin: 8px 0;
+}
+.equipped-summary-card {
+  width: 56px;
+  height: 82px;
+  flex: 0 0 auto;
+  text-align: center;
+  font-size: 11px;
+}
+.equipped-summary-card canvas {
+  height: 63px !important;
+}
+.launcher-page {
+  max-width: 1600px;
+  margin: auto;
+  padding: clamp(16px, 3vw, 40px);
+}
+.launcher-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(260px, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+.launcher-deck,
+.launcher-actions {
+  background: #102d29;
+  border: 1px solid #668879;
+  border-radius: 10px;
+  padding: 20px;
+  min-width: 0;
+}
+.launcher-deck-top {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.launcher-deck-top h2 {
+  flex: 1;
+}
+.launcher-deck-menu {
+  position: relative;
+}
+.launcher-deck-menu summary {
+  cursor: pointer;
+  font-size: 24px;
+}
+.launcher-deck-menu[open] {
+  z-index: 3;
+}
+.launcher-deck-menu button {
+  display: block;
+  white-space: nowrap;
+}
+.equipped-summary {
+  display: block;
+  max-width: none;
+}
+.launcher-card-row {
+  margin: 20px 0;
+}
+.launcher-card-row h3 {
+  margin: 8px 0;
+}
+.launcher-card-slots {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 6px;
+}
+.launcher-card-row:nth-child(2) .launcher-card-slots {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  max-width: 50%;
+}
+.equipped-summary-card {
+  width: auto;
+  height: auto;
+  min-width: 0;
+}
+.equipped-summary-card canvas {
+  height: auto !important;
+  aspect-ratio: 105/118;
+}
+.equipped-summary-card span {
+  display: block;
+}
+.launcher-book {
+  border: 1px solid #8ba99d;
+  padding: 12px;
+}
+.launcher-actions .room-panel {
+  max-width: none;
+}
+.launcher-actions input,
+.launcher-actions select {
+  max-width: 100%;
+  box-sizing: border-box;
+}
+@media (max-width: 800px) {
+  .launcher-columns {
+    grid-template-columns: 1fr;
+  }
+  .launcher-card-slots {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .launcher-card-row:nth-child(2) .launcher-card-slots {
+    max-width: 100%;
+  }
+}
+.launcher-deck-menu summary {
+  list-style: none;
+  border: 1px solid #8ba99d;
+  border-radius: 5px;
+  padding: 2px 10px;
+}
+.launcher-deck-menu summary::-webkit-details-marker {
+  display: none;
+}
+.launcher-deck-menu[open] button {
+  background: #173b32;
+  min-width: 110px;
+}
+.launcher-actions .room-panel button {
+  padding: 10px 16px;
+}
+.launcher-actions .room-panel input {
+  min-height: 40px;
+}
+.launcher-actions h2,
+.launcher-actions summary {
+  font-size: 16px;
+}
+
+/* The deck controls float over the overview without changing its geometry. */
+.launcher-deck-top {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+}
+.launcher-deck-top h2 {
+  grid-column: 2;
+  text-align: center;
+  margin: 0;
+}
+.launcher-deck-top > select {
+  grid-column: 3;
+  justify-self: end;
+  max-width: 100%;
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+.launcher-deck-menu {
+  justify-self: start;
+}
+.launcher-deck-menu-items {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  z-index: 10;
+  background: #173b32;
+  border: 1px solid #8ba99d;
+  border-radius: 5px;
+  box-shadow: 0 5px 16px #0008;
+}
+.launcher-page .equipped-summary-card {
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  color: inherit;
+}
+.launcher-page .equipped-summary-card:disabled {
+  cursor: default;
+  opacity: 0.7;
+}
+
+.launcher-settings {
+  max-width: min(680px, 90vw);
+  max-height: 85vh;
+  overflow: auto;
+  background: #102d29;
+  color: #fff;
+  border: 1px solid #8ba99d;
+  border-radius: 10px;
+}
+.launcher-settings::backdrop {
+  background: #000a;
+}
+.launcher-settings section {
+  border-top: 1px solid #668879;
+  margin-top: 1rem;
+  padding-top: 0.5rem;
+}
+.authorization-detail {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.launcher-page select {
+  max-width: 100%;
+  text-overflow: ellipsis;
+}
+/* Mobile landscape keeps the desktop two-column hierarchy and card proportions. */
+html[data-display-mode="mobile"] .launcher-page {
+  padding: 4px 8px;
+  max-width: none;
+  font-size: 11px;
+}
+html[data-display-mode="mobile"] .launcher-page h1 {
+  display: none;
+}
+html[data-display-mode="mobile"] .launcher-display-mode {
+  position: absolute;
+  right: 8px;
+  top: 2px;
+  z-index: 3;
+  margin: 0;
+}
+html[data-display-mode="mobile"] .launcher-columns {
+  grid-template-columns: minmax(0, 2fr) minmax(185px, 1fr);
+  gap: 6px;
+  align-items: start;
+}
+html[data-display-mode="mobile"] .launcher-deck,
+html[data-display-mode="mobile"] .launcher-actions {
+  padding: 6px;
+  border-radius: 5px;
+}
+html[data-display-mode="mobile"] .launcher-deck-top {
+  gap: 4px;
+  min-height: 28px;
+}
+html[data-display-mode="mobile"] .launcher-deck-top h2 {
+  font-size: 15px;
+}
+html[data-display-mode="mobile"] .launcher-card-row {
+  margin: 4px 0;
+}
+html[data-display-mode="mobile"] .launcher-card-row h3 {
+  margin: 2px 0;
+  font-size: 11px;
+}
+html[data-display-mode="mobile"] .launcher-card-slots {
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 3px;
+}
+html[data-display-mode="mobile"]
+  .launcher-card-row:nth-child(2)
+  .launcher-card-slots {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  max-width: 35%;
+}
+html[data-display-mode="mobile"] .launcher-book {
+  padding: 4px;
+}
+html[data-display-mode="mobile"] .launcher-page button,
+html[data-display-mode="mobile"] .launcher-page input,
+html[data-display-mode="mobile"] .launcher-page select {
+  margin: 2px;
+  padding: 3px;
+}
+html[data-display-mode="mobile"] .launcher-actions {
+  padding-top: 27px;
+}
+html[data-display-mode="mobile"] .launcher-actions .room-panel {
+  line-height: 1.15;
+}
+html[data-display-mode="mobile"] .launcher-actions .room-panel label {
+  margin: 2px 0;
+}
+html[data-display-mode="mobile"] .launcher-actions .room-panel input {
+  min-height: 25px;
+}
+html[data-display-mode="mobile"] .launcher-actions .room-panel button {
+  padding: 4px 8px;
+}
+html[data-display-mode="mobile"] .launcher-settings {
+  max-width: 90vw;
+  max-height: 90dvh;
+  font-size: 12px;
+}
+@media (orientation: portrait) {
+  html[data-display-mode="mobile"] body::after {
+    content: "请旋转设备，横屏游玩";
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    display: grid;
+    place-items: center;
+    background: #102124;
+    color: white;
+    font: 600 20px system-ui;
+    text-align: center;
+  }
+}
+html[data-display-mode="mobile"] .launcher-actions p {
+  margin: 3px 0;
+}
+html[data-display-mode="mobile"] .launcher-actions label {
+  margin: 2px 0;
+}
+html[data-display-mode="mobile"] .launcher-actions h2 {
+  margin: 3px 0;
+}
+html[data-display-mode="mobile"] .launcher-actions .room-panel button {
+  margin: 2px 3px 2px 0;
+}
+
+html[data-display-mode="mobile"] .launcher-deck-menu {
+  margin-top: 0;
+}
+
+.deck-drag-preview {
+  position: fixed;
+  z-index: 100;
+  pointer-events: none;
+  touch-action: none;
+}
+
+.echo-entry {
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+.echo-dialog {
+  background: #102d29;
+  color: #e7f2eb;
+  border: 1px solid #8ba99d;
+  border-radius: 8px;
+  padding: 18px;
+}
+.echo-dialog::backdrop {
+  background: #0009;
+}
+.echo-dialog select,
+.echo-dialog button {
+  margin: 8px;
+}
+
+#battle-actions {
+  position: absolute;
+  z-index: 2;
+  transform: translate(-50%, -100%);
+  padding: 3px;
+  border-radius: 999px;
+  background: conic-gradient(#ffe78b var(--rescue-progress, 0%), #34464a 0);
+}
+#battle-actions:has(button[hidden]) {
+  display: none;
+}
+#battle-actions button {
+  font: inherit;
+  padding: 0.4em 0.7em;
+  border-radius: 999px;
+  touch-action: manipulation;
+}
+
+ .cg-guide-button { position: absolute; top: 12px; right: 12px; }
+.launcher-page { position: relative; }
+.cg-guide-dialog { box-sizing: border-box; width: min(620px, 92vw); max-height: 85dvh; padding: 20px; border: 1px solid #708580; border-radius: 12px; background: #182b29; color: #e4efeb; }
+.cg-guide-dialog::backdrop { background: #0009; }
+.cg-guide-dialog h2 { margin: 0 70px 12px 0; }
+.cg-guide-close { position: absolute; top: 12px; right: 12px; }
+.cg-help-body { max-height: 65dvh; overflow-y: auto; overflow-wrap: anywhere; }
+.cg-help-body h3 { font-size: 1em; margin: 12px 0 6px; }
+.cg-help-body p { line-height: 1.6; margin: 6px 0; }
+.cg-help-body a { color: #b9e4f8; }
+.cg-build-version { position: fixed; bottom: 6px; right: 10px; font-size: 11px; opacity: .7; pointer-events: none; }
+html[data-display-mode="mobile"] .cg-guide-button { top: 2px; right: 115px; z-index: 3; }

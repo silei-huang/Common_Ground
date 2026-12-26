@@ -1,0 +1,26 @@
+{
+  "controller_gateway_secret_file": "/absolute/private/path/controller-gateway.secret",
+  "controller_admin_secret_file": "/absolute/private/path/controller-admin.secret",
+  "controller_state_file": "/absolute/private/path/controller-state.json",
+  "servers": {
+    "S1": {
+      "management_url": "ws://127.0.0.1:9603/management",
+      "management_access_file": "/absolute/private/path/gateway-management-access.secret",
+      "battle_url": "ws://127.0.0.1:9602/battle"
+    }
+  },
+  "pairs": {
+    "pair-1": {
+      "a_public": "replace-with-64-hex-public-key",
+      "b_private_file": "/absolute/private/path/b-private.key",
+      "server_id": "S1",
+      "enabled": true
+    },
+    "pair-2": {
+      "a_public": "replace-with-second-64-hex-public-key",
+      "b_private_file": "/absolute/private/path/second-b-private.key",
+      "server_id": "S1",
+      "enabled": true
+    }
+  }
+}

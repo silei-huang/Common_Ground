@@ -1,0 +1,114 @@
+{
+  "note": "One continuous local match; timings are Node wall time, not browser CPU or network latency.",
+  "startup": {
+    "wire": 1224,
+    "json": 3790,
+    "instances": 6,
+    "delta_json": 2154,
+    "delta_gzip_estimate": 592
+  },
+  "results": [
+    {
+      "hz": 60,
+      "legacy": {
+        "frames": 240,
+        "json_total": 923970,
+        "wire_total": 298549,
+        "json_mean": 3849.875,
+        "wire_mean": 1243.9541666666667,
+        "gunzip_us": 42.87172499999675,
+        "restore_us": 9.69987083335866,
+        "registrations": 0,
+        "effect_registrations": 0,
+        "registration_frames": []
+      },
+      "compact": {
+        "frames": 240,
+        "json_total": 430298,
+        "wire_total": 177637,
+        "json_mean": 1792.9083333333333,
+        "wire_mean": 740.1541666666667,
+        "gunzip_us": 25.419979166683977,
+        "restore_us": 20.18234583335546,
+        "registrations": 1,
+        "effect_registrations": 0,
+        "registration_frames": [
+          {
+            "instances": 1,
+            "effects": 0,
+            "json_delta": 442,
+            "gzip_delta_estimate": 257
+          }
+        ]
+      }
+    },
+    {
+      "hz": 15,
+      "legacy": {
+        "frames": 60,
+        "json_total": 235595,
+        "wire_total": 76076,
+        "json_mean": 3926.5833333333335,
+        "wire_mean": 1267.9333333333334,
+        "gunzip_us": 61.92288333321206,
+        "restore_us": 21.494366666653757,
+        "registrations": 0,
+        "effect_registrations": 0,
+        "registration_frames": []
+      },
+      "compact": {
+        "frames": 60,
+        "json_total": 115903,
+        "wire_total": 46802,
+        "json_mean": 1931.7166666666667,
+        "wire_mean": 780.0333333333333,
+        "gunzip_us": 29.497250000000957,
+        "restore_us": 31.481933333391982,
+        "registrations": 1,
+        "effect_registrations": 1,
+        "registration_frames": [
+          {
+            "instances": 1,
+            "effects": 1,
+            "json_delta": 713,
+            "gzip_delta_estimate": 339
+          }
+        ]
+      }
+    },
+    {
+      "hz": 3,
+      "legacy": {
+        "frames": 12,
+        "json_total": 54228,
+        "wire_total": 17019,
+        "json_mean": 4519,
+        "wire_mean": 1418.25,
+        "gunzip_us": 95.14233333341811,
+        "restore_us": 32.701333333079674,
+        "registrations": 0,
+        "effect_registrations": 0,
+        "registration_frames": []
+      },
+      "compact": {
+        "frames": 12,
+        "json_total": 31059,
+        "wire_total": 11686,
+        "json_mean": 2588.25,
+        "wire_mean": 973.8333333333334,
+        "gunzip_us": 38.829749999877095,
+        "restore_us": 49.861166666535915,
+        "registrations": 1,
+        "effect_registrations": 1,
+        "registration_frames": [
+          {
+            "instances": 1,
+            "effects": 1,
+            "json_delta": 703,
+            "gzip_delta_estimate": 364
+          }
+        ]
+      }
+    }
+  ]
+}

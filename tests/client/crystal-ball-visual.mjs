@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {drawUnitBody, drawCompanionVisual, layout} from '../../client/src/render.ts';
+const calls=[];
+const ctx=new Proxy({},{get:(o,k)=>k in o?o[k]:(...args)=>calls.push([k,...args]),set:(o,k,v)=>(o[k]=v,true)});
+const player={id:1,position:{x:50,y:80},target:{x:80,y:80},facing:0,hit_radius:5,health:60,max_health:100,effects:{block_move:false,block_cast:false,block_attack:false,control_immune:false}};
+const p=layout(800,500,{width:200,height:160,players:[player],projectiles:[]});
+const cfg=JSON.parse(await readFile('client/public/layout.json','utf8'));
+drawUnitBody(ctx,p,{...player,crystal_count:6},true,cfg);
+assert.equal(calls.filter(c=>c[0]==='arc').length,7,'body and six authoritative crystal markers');
+calls.length=0;drawUnitBody(ctx,p,player,true,cfg);
+assert.equal(calls.filter(c=>c[0]==='arc').length,1,'no markers after groups are consumed');
+calls.length=0;
+drawCompanionVisual(ctx,p,{id:12,name:'spell_copier',position:player.position,team:'a',hit_radius:5,health:100,max_health:100,facing:0,copying:false,invisible:false,healing_reduced:false,crystal_count:3},true,cfg);
+assert.equal(calls.filter(c=>c[0]==='arc').length,4,'companion and its three independent crystal markers');
+console.log('PASS: crystal_ball groups are drawn and cleared from authoritative snapshots');

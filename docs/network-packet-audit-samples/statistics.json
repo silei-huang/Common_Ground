@@ -1,0 +1,1657 @@
+{
+  "method": "JSON field sizes use JS compact reserialization; gzip variants use Node zlib fast independently; actual captured sizes in manifest. Variants are hypothetical, not implemented.",
+  "idleComparison": {
+    "first": 12,
+    "next": 22,
+    "unchanged": [
+      "type",
+      "mana_accelerated",
+      "result",
+      "width",
+      "height",
+      "players",
+      "units",
+      "projectiles",
+      "visual_effects",
+      "cast_visuals",
+      "area_visuals"
+    ],
+    "changed": [
+      "tick",
+      "elapsed",
+      "private",
+      "seq",
+      "ack_token"
+    ]
+  },
+  "samples": [
+    {
+      "name": "idle-player1",
+      "tick": 12,
+      "hz": 6,
+      "description": "空闲，玩家1私有快照",
+      "json_bytes": 3781,
+      "gzip_bytes": 1042,
+      "fields": [
+        {
+          "name": "private",
+          "json_bytes": 2530
+        },
+        {
+          "name": "players",
+          "json_bytes": 887
+        },
+        {
+          "name": "ack_token",
+          "json_bytes": 46
+        },
+        {
+          "name": "elapsed",
+          "json_bytes": 29
+        },
+        {
+          "name": "mana_accelerated",
+          "json_bytes": 24
+        },
+        {
+          "name": "visual_effects",
+          "json_bytes": 19
+        },
+        {
+          "name": "type",
+          "json_bytes": 17
+        },
+        {
+          "name": "cast_visuals",
+          "json_bytes": 17
+        },
+        {
+          "name": "area_visuals",
+          "json_bytes": 17
+        },
+        {
+          "name": "projectiles",
+          "json_bytes": 16
+        },
+        {
+          "name": "result",
+          "json_bytes": 13
+        },
+        {
+          "name": "height",
+          "json_bytes": 12
+        },
+        {
+          "name": "width",
+          "json_bytes": 11
+        },
+        {
+          "name": "units",
+          "json_bytes": 10
+        },
+        {
+          "name": "tick",
+          "json_bytes": 9
+        },
+        {
+          "name": "seq",
+          "json_bytes": 7
+        }
+      ],
+      "nested": {
+        "hand": 1429,
+        "preview": 354,
+        "companion": 365,
+        "players": 877,
+        "effects_per_player": [
+          236,
+          236
+        ],
+        "event_count": 0,
+        "projectile_count": 0
+      },
+      "variants": {
+        "baseline_js": {
+          "json": 3681,
+          "gzip": 941
+        },
+        "without_static_card_fields": {
+          "json": 2286,
+          "gzip": 700
+        },
+        "short_keys": {
+          "json": 2112,
+          "gzip": 603
+        },
+        "without_visual_events": {
+          "json": 3681,
+          "gzip": 941
+        },
+        "without_player_speed": {
+          "json": 3659,
+          "gzip": 935
+        }
+      },
+      "raw_fields": {
+        "type": 17,
+        "tick": 9,
+        "elapsed": 29,
+        "mana_accelerated": 24,
+        "result": 13,
+        "width": 13,
+        "height": 14,
+        "players": 947,
+        "units": 10,
+        "projectiles": 16,
+        "visual_effects": 19,
+        "cast_visuals": 17,
+        "area_visuals": 17,
+        "private": 2566,
+        "seq": 7,
+        "ack_token": 46
+      },
+      "raw_private_fields": {
+        "mana": 11,
+        "steal_notices": 18,
+        "mana_max": 15,
+        "move_cards": 15,
+        "hand": 1452,
+        "preview": 368,
+        "companion": 381,
+        "companion_count": 19,
+        "companion_ready": 23,
+        "companion_remaining": 25,
+        "companion_full": 21,
+        "move_regen_progress": 25,
+        "move_regen_interval": 25,
+        "move_active": 19,
+        "move_window_active": 26,
+        "move_window_duration": 26,
+        "move_window_remaining": 27,
+        "casting": 15,
+        "cast_queue_rejections": 25
+      },
+      "raw_bytes_check": 3781
+    },
+    {
+      "name": "idle-player2",
+      "tick": 12,
+      "hz": 6,
+      "description": "空闲，玩家2私有快照",
+      "json_bytes": 3781,
+      "gzip_bytes": 1038,
+      "fields": [
+        {
+          "name": "private",
+          "json_bytes": 2530
+        },
+        {
+          "name": "players",
+          "json_bytes": 887
+        },
+        {
+          "name": "ack_token",
+          "json_bytes": 46
+        },
+        {
+          "name": "elapsed",
+          "json_bytes": 29
+        },
+        {
+          "name": "mana_accelerated",
+          "json_bytes": 24
+        },
+        {
+          "name": "visual_effects",
+          "json_bytes": 19
+        },
+        {
+          "name": "type",
+          "json_bytes": 17
+        },
+        {
+          "name": "cast_visuals",
+          "json_bytes": 17
+        },
+        {
+          "name": "area_visuals",
+          "json_bytes": 17
+        },
+        {
+          "name": "projectiles",
+          "json_bytes": 16
+        },
+        {
+          "name": "result",
+          "json_bytes": 13
+        },
+        {
+          "name": "height",
+          "json_bytes": 12
+        },
+        {
+          "name": "width",
+          "json_bytes": 11
+        },
+        {
+          "name": "units",
+          "json_bytes": 10
+        },
+        {
+          "name": "tick",
+          "json_bytes": 9
+        },
+        {
+          "name": "seq",
+          "json_bytes": 7
+        }
+      ],
+      "nested": {
+        "hand": 1425,
+        "preview": 358,
+        "companion": 365,
+        "players": 877,
+        "effects_per_player": [
+          236,
+          236
+        ],
+        "event_count": 0,
+        "projectile_count": 0
+      },
+      "variants": {
+        "baseline_js": {
+          "json": 3681,
+          "gzip": 937
+        },
+        "without_static_card_fields": {
+          "json": 2286,
+          "gzip": 697
+        },
+        "short_keys": {
+          "json": 2112,
+          "gzip": 601
+        },
+        "without_visual_events": {
+          "json": 3681,
+          "gzip": 937
+        },
+        "without_player_speed": {
+          "json": 3659,
+          "gzip": 931
+        }
+      },
+      "raw_fields": {
+        "type": 17,
+        "tick": 9,
+        "elapsed": 29,
+        "mana_accelerated": 24,
+        "result": 13,
+        "width": 13,
+        "height": 14,
+        "players": 947,
+        "units": 10,
+        "projectiles": 16,
+        "visual_effects": 19,
+        "cast_visuals": 17,
+        "area_visuals": 17,
+        "private": 2566,
+        "seq": 7,
+        "ack_token": 46
+      },
+      "raw_private_fields": {
+        "mana": 11,
+        "steal_notices": 18,
+        "mana_max": 15,
+        "move_cards": 15,
+        "hand": 1448,
+        "preview": 372,
+        "companion": 381,
+        "companion_count": 19,
+        "companion_ready": 23,
+        "companion_remaining": 25,
+        "companion_full": 21,
+        "move_regen_progress": 25,
+        "move_regen_interval": 25,
+        "move_active": 19,
+        "move_window_active": 26,
+        "move_window_duration": 26,
+        "move_window_remaining": 27,
+        "casting": 15,
+        "cast_queue_rejections": 25
+      },
+      "raw_bytes_check": 3781
+    },
+    {
+      "name": "idle-next",
+      "tick": 22,
+      "hz": 6,
+      "description": "同连接下一个空闲快照",
+      "json_bytes": 3795,
+      "gzip_bytes": 1045,
+      "fields": [
+        {
+          "name": "private",
+          "json_bytes": 2544
+        },
+        {
+          "name": "players",
+          "json_bytes": 887
+        },
+        {
+          "name": "ack_token",
+          "json_bytes": 46
+        },
+        {
+          "name": "elapsed",
+          "json_bytes": 29
+        },
+        {
+          "name": "mana_accelerated",
+          "json_bytes": 24
+        },
+        {
+          "name": "visual_effects",
+          "json_bytes": 19
+        },
+        {
+          "name": "type",
+          "json_bytes": 17
+        },
+        {
+          "name": "cast_visuals",
+          "json_bytes": 17
+        },
+        {
+          "name": "area_visuals",
+          "json_bytes": 17
+        },
+        {
+          "name": "projectiles",
+          "json_bytes": 16
+        },
+        {
+          "name": "result",
+          "json_bytes": 13
+        },
+        {
+          "name": "height",
+          "json_bytes": 12
+        },
+        {
+          "name": "width",
+          "json_bytes": 11
+        },
+        {
+          "name": "units",
+          "json_bytes": 10
+        },
+        {
+          "name": "tick",
+          "json_bytes": 9
+        },
+        {
+          "name": "seq",
+          "json_bytes": 7
+        }
+      ],
+      "nested": {
+        "hand": 1429,
+        "preview": 354,
+        "companion": 365,
+        "players": 877,
+        "effects_per_player": [
+          236,
+          236
+        ],
+        "event_count": 0,
+        "projectile_count": 0
+      },
+      "variants": {
+        "baseline_js": {
+          "json": 3695,
+          "gzip": 943
+        },
+        "without_static_card_fields": {
+          "json": 2300,
+          "gzip": 702
+        },
+        "short_keys": {
+          "json": 2126,
+          "gzip": 607
+        },
+        "without_visual_events": {
+          "json": 3695,
+          "gzip": 943
+        },
+        "without_player_speed": {
+          "json": 3673,
+          "gzip": 937
+        }
+      },
+      "raw_fields": {
+        "type": 17,
+        "tick": 9,
+        "elapsed": 29,
+        "mana_accelerated": 24,
+        "result": 13,
+        "width": 13,
+        "height": 14,
+        "players": 947,
+        "units": 10,
+        "projectiles": 16,
+        "visual_effects": 19,
+        "cast_visuals": 17,
+        "area_visuals": 17,
+        "private": 2580,
+        "seq": 7,
+        "ack_token": 46
+      },
+      "raw_private_fields": {
+        "mana": 11,
+        "steal_notices": 18,
+        "mana_max": 15,
+        "move_cards": 15,
+        "hand": 1452,
+        "preview": 368,
+        "companion": 381,
+        "companion_count": 19,
+        "companion_ready": 23,
+        "companion_remaining": 39,
+        "companion_full": 21,
+        "move_regen_progress": 25,
+        "move_regen_interval": 25,
+        "move_active": 19,
+        "move_window_active": 26,
+        "move_window_duration": 26,
+        "move_window_remaining": 27,
+        "casting": 15,
+        "cast_queue_rejections": 25
+      },
+      "raw_bytes_check": 3795
+    },
+    {
+      "name": "moving",
+      "tick": 32,
+      "hz": 6,
+      "description": "双端移动期间",
+      "json_bytes": 3819,
+      "gzip_bytes": 1072,
+      "fields": [
+        {
+          "name": "private",
+          "json_bytes": 2545
+        },
+        {
+          "name": "players",
+          "json_bytes": 917
+        },
+        {
+          "name": "ack_token",
+          "json_bytes": 46
+        },
+        {
+          "name": "elapsed",
+          "json_bytes": 28
+        },
+        {
+          "name": "mana_accelerated",
+          "json_bytes": 24
+        },
+        {
+          "name": "visual_effects",
+          "json_bytes": 19
+        },
+        {
+          "name": "type",
+          "json_bytes": 17
+        },
+        {
+          "name": "cast_visuals",
+          "json_bytes": 17
+        },
+        {
+          "name": "area_visuals",
+          "json_bytes": 17
+        },
+        {
+          "name": "projectiles",
+          "json_bytes": 16
+        },
+        {
+          "name": "result",
+          "json_bytes": 13
+        },
+        {
+          "name": "height",
+          "json_bytes": 12
+        },
+        {
+          "name": "width",
+          "json_bytes": 11
+        },
+        {
+          "name": "units",
+          "json_bytes": 10
+        },
+        {
+          "name": "tick",
+          "json_bytes": 9
+        },
+        {
+          "name": "seq",
+          "json_bytes": 7
+        }
+      ],
+      "nested": {
+        "hand": 1429,
+        "preview": 354,
+        "companion": 365,
+        "players": 907,
+        "effects_per_player": [
+          236,
+          236
+        ],
+        "event_count": 0,
+        "projectile_count": 0
+      },
+      "variants": {
+        "baseline_js": {
+          "json": 3725,
+          "gzip": 963
+        },
+        "without_static_card_fields": {
+          "json": 2330,
+          "gzip": 722
+        },
+        "short_keys": {
+          "json": 2156,
+          "gzip": 621
+        },
+        "without_visual_events": {
+          "json": 3725,
+          "gzip": 963
+        },
+        "without_player_speed": {
+          "json": 3703,
+          "gzip": 957
+        }
+      },
+      "raw_fields": {
+        "type": 17,
+        "tick": 9,
+        "elapsed": 28,
+        "mana_accelerated": 24,
+        "result": 13,
+        "width": 13,
+        "height": 14,
+        "players": 973,
+        "units": 10,
+        "projectiles": 16,
+        "visual_effects": 19,
+        "cast_visuals": 17,
+        "area_visuals": 17,
+        "private": 2579,
+        "seq": 7,
+        "ack_token": 46
+      },
+      "raw_private_fields": {
+        "mana": 11,
+        "steal_notices": 18,
+        "mana_max": 15,
+        "move_cards": 15,
+        "hand": 1452,
+        "preview": 368,
+        "companion": 381,
+        "companion_count": 19,
+        "companion_ready": 23,
+        "companion_remaining": 39,
+        "companion_full": 21,
+        "move_regen_progress": 25,
+        "move_regen_interval": 25,
+        "move_active": 18,
+        "move_window_active": 25,
+        "move_window_duration": 26,
+        "move_window_remaining": 28,
+        "casting": 15,
+        "cast_queue_rejections": 25
+      },
+      "raw_bytes_check": 3819
+    },
+    {
+      "name": "cast-resource",
+      "tick": 192,
+      "hz": 6,
+      "description": "烟花已扣费、手牌轮转及移动卡结算",
+      "json_bytes": 3815,
+      "gzip_bytes": 1058,
+      "fields": [
+        {
+          "name": "private",
+          "json_bytes": 2565
+        },
+        {
+          "name": "players",
+          "json_bytes": 887
+        },
+        {
+          "name": "ack_token",
+          "json_bytes": 46
+        },
+        {
+          "name": "elapsed",
+          "json_bytes": 28
+        },
+        {
+          "name": "mana_accelerated",
+          "json_bytes": 24
+        },
+        {
+          "name": "visual_effects",
+          "json_bytes": 19
+        },
+        {
+          "name": "type",
+          "json_bytes": 17
+        },
+        {
+          "name": "cast_visuals",
+          "json_bytes": 17
+        },
+        {
+          "name": "area_visuals",
+          "json_bytes": 17
+        },
+        {
+          "name": "projectiles",
+          "json_bytes": 16
+        },
+        {
+          "name": "result",
+          "json_bytes": 13
+        },
+        {
+          "name": "height",
+          "json_bytes": 12
+        },
+        {
+          "name": "width",
+          "json_bytes": 11
+        },
+        {
+          "name": "tick",
+          "json_bytes": 10
+        },
+        {
+          "name": "units",
+          "json_bytes": 10
+        },
+        {
+          "name": "seq",
+          "json_bytes": 8
+        }
+      ],
+      "nested": {
+        "hand": 1429,
+        "preview": 359,
+        "companion": 365,
+        "players": 877,
+        "effects_per_player": [
+          236,
+          236
+        ],
+        "event_count": 0,
+        "projectile_count": 0
+      },
+      "variants": {
+        "baseline_js": {
+          "json": 3717,
+          "gzip": 952
+        },
+        "without_static_card_fields": {
+          "json": 2322,
+          "gzip": 704
+        },
+        "short_keys": {
+          "json": 2148,
+          "gzip": 612
+        },
+        "without_visual_events": {
+          "json": 3717,
+          "gzip": 952
+        },
+        "without_player_speed": {
+          "json": 3695,
+          "gzip": 947
+        }
+      },
+      "raw_fields": {
+        "type": 17,
+        "tick": 10,
+        "elapsed": 28,
+        "mana_accelerated": 24,
+        "result": 13,
+        "width": 13,
+        "height": 14,
+        "players": 947,
+        "units": 10,
+        "projectiles": 16,
+        "visual_effects": 19,
+        "cast_visuals": 17,
+        "area_visuals": 17,
+        "private": 2599,
+        "seq": 8,
+        "ack_token": 46
+      },
+      "raw_private_fields": {
+        "mana": 25,
+        "steal_notices": 18,
+        "mana_max": 15,
+        "move_cards": 15,
+        "hand": 1452,
+        "preview": 373,
+        "companion": 381,
+        "companion_count": 19,
+        "companion_ready": 23,
+        "companion_remaining": 40,
+        "companion_full": 21,
+        "move_regen_progress": 25,
+        "move_regen_interval": 25,
+        "move_active": 19,
+        "move_window_active": 26,
+        "move_window_duration": 26,
+        "move_window_remaining": 27,
+        "casting": 14,
+        "cast_queue_rejections": 25
+      },
+      "raw_bytes_check": 3815
+    },
+    {
+      "name": "projectile",
+      "tick": 202,
+      "hz": 6,
+      "description": "烟花飞行",
+      "json_bytes": 3883,
+      "gzip_bytes": 1091,
+      "fields": [
+        {
+          "name": "private",
+          "json_bytes": 2563
+        },
+        {
+          "name": "players",
+          "json_bytes": 887
+        },
+        {
+          "name": "projectiles",
+          "json_bytes": 82
+        },
+        {
+          "name": "ack_token",
+          "json_bytes": 46
+        },
+        {
+          "name": "elapsed",
+          "json_bytes": 28
+        },
+        {
+          "name": "mana_accelerated",
+          "json_bytes": 24
+        },
+        {
+          "name": "visual_effects",
+          "json_bytes": 19
+        },
+        {
+          "name": "type",
+          "json_bytes": 17
+        },
+        {
+          "name": "cast_visuals",
+          "json_bytes": 17
+        },
+        {
+          "name": "area_visuals",
+          "json_bytes": 17
+        },
+        {
+          "name": "result",
+          "json_bytes": 13
+        },
+        {
+          "name": "height",
+          "json_bytes": 12
+        },
+        {
+          "name": "width",
+          "json_bytes": 11
+        },
+        {
+          "name": "tick",
+          "json_bytes": 10
+        },
+        {
+          "name": "units",
+          "json_bytes": 10
+        },
+        {
+          "name": "seq",
+          "json_bytes": 8
+        }
+      ],
+      "nested": {
+        "hand": 1426,
+        "preview": 359,
+        "companion": 365,
+        "players": 877,
+        "effects_per_player": [
+          236,
+          236
+        ],
+        "event_count": 0,
+        "projectile_count": 1
+      },
+      "variants": {
+        "baseline_js": {
+          "json": 3781,
+          "gzip": 976
+        },
+        "without_static_card_fields": {
+          "json": 2386,
+          "gzip": 733
+        },
+        "short_keys": {
+          "json": 2200,
+          "gzip": 628
+        },
+        "without_visual_events": {
+          "json": 3781,
+          "gzip": 976
+        },
+        "without_player_speed": {
+          "json": 3759,
+          "gzip": 971
+        }
+      },
+      "raw_fields": {
+        "type": 17,
+        "tick": 10,
+        "elapsed": 28,
+        "mana_accelerated": 24,
+        "result": 13,
+        "width": 13,
+        "height": 14,
+        "players": 947,
+        "units": 10,
+        "projectiles": 86,
+        "visual_effects": 19,
+        "cast_visuals": 17,
+        "area_visuals": 17,
+        "private": 2597,
+        "seq": 8,
+        "ack_token": 46
+      },
+      "raw_private_fields": {
+        "mana": 25,
+        "steal_notices": 18,
+        "mana_max": 15,
+        "move_cards": 15,
+        "hand": 1449,
+        "preview": 373,
+        "companion": 381,
+        "companion_count": 19,
+        "companion_ready": 23,
+        "companion_remaining": 40,
+        "companion_full": 21,
+        "move_regen_progress": 25,
+        "move_regen_interval": 25,
+        "move_active": 19,
+        "move_window_active": 26,
+        "move_window_duration": 26,
+        "move_window_remaining": 27,
+        "casting": 15,
+        "cast_queue_rejections": 25
+      },
+      "raw_bytes_check": 3883
+    },
+    {
+      "name": "damage",
+      "tick": 212,
+      "hz": 6,
+      "description": "伤害反馈，玩家2",
+      "json_bytes": 4197,
+      "gzip_bytes": 1181,
+      "fields": [
+        {
+          "name": "private",
+          "json_bytes": 2545
+        },
+        {
+          "name": "players",
+          "json_bytes": 886
+        },
+        {
+          "name": "visual_effects",
+          "json_bytes": 240
+        },
+        {
+          "name": "area_visuals",
+          "json_bytes": 94
+        },
+        {
+          "name": "projectiles",
+          "json_bytes": 83
+        },
+        {
+          "name": "ack_token",
+          "json_bytes": 46
+        },
+        {
+          "name": "elapsed",
+          "json_bytes": 28
+        },
+        {
+          "name": "mana_accelerated",
+          "json_bytes": 24
+        },
+        {
+          "name": "type",
+          "json_bytes": 17
+        },
+        {
+          "name": "cast_visuals",
+          "json_bytes": 17
+        },
+        {
+          "name": "result",
+          "json_bytes": 13
+        },
+        {
+          "name": "height",
+          "json_bytes": 12
+        },
+        {
+          "name": "width",
+          "json_bytes": 11
+        },
+        {
+          "name": "tick",
+          "json_bytes": 10
+        },
+        {
+          "name": "units",
+          "json_bytes": 10
+        },
+        {
+          "name": "seq",
+          "json_bytes": 8
+        }
+      ],
+      "nested": {
+        "hand": 1425,
+        "preview": 358,
+        "companion": 365,
+        "players": 876,
+        "effects_per_player": [
+          236,
+          236
+        ],
+        "event_count": 2,
+        "projectile_count": 1
+      },
+      "variants": {
+        "baseline_js": {
+          "json": 4061,
+          "gzip": 1049
+        },
+        "without_static_card_fields": {
+          "json": 2666,
+          "gzip": 813
+        },
+        "short_keys": {
+          "json": 2424,
+          "gzip": 703
+        },
+        "without_visual_events": {
+          "json": 3840,
+          "gzip": 1003
+        },
+        "without_player_speed": {
+          "json": 4039,
+          "gzip": 1043
+        }
+      },
+      "raw_fields": {
+        "type": 17,
+        "tick": 10,
+        "elapsed": 28,
+        "mana_accelerated": 24,
+        "result": 13,
+        "width": 13,
+        "height": 14,
+        "players": 946,
+        "units": 10,
+        "projectiles": 87,
+        "visual_effects": 264,
+        "cast_visuals": 17,
+        "area_visuals": 102,
+        "private": 2581,
+        "seq": 8,
+        "ack_token": 46
+      },
+      "raw_private_fields": {
+        "mana": 11,
+        "steal_notices": 18,
+        "mana_max": 15,
+        "move_cards": 15,
+        "hand": 1448,
+        "preview": 372,
+        "companion": 381,
+        "companion_count": 19,
+        "companion_ready": 23,
+        "companion_remaining": 40,
+        "companion_full": 21,
+        "move_regen_progress": 25,
+        "move_regen_interval": 25,
+        "move_active": 19,
+        "move_window_active": 26,
+        "move_window_duration": 26,
+        "move_window_remaining": 27,
+        "casting": 15,
+        "cast_queue_rejections": 25
+      },
+      "raw_bytes_check": 4197
+    },
+    {
+      "name": "damage-heal",
+      "tick": 232,
+      "hz": 6,
+      "description": "伤害和治疗事件同时保留",
+      "json_bytes": 4471,
+      "gzip_bytes": 1207,
+      "fields": [
+        {
+          "name": "private",
+          "json_bytes": 2565
+        },
+        {
+          "name": "players",
+          "json_bytes": 886
+        },
+        {
+          "name": "visual_effects",
+          "json_bytes": 459
+        },
+        {
+          "name": "area_visuals",
+          "json_bytes": 171
+        },
+        {
+          "name": "ack_token",
+          "json_bytes": 46
+        },
+        {
+          "name": "elapsed",
+          "json_bytes": 27
+        },
+        {
+          "name": "mana_accelerated",
+          "json_bytes": 24
+        },
+        {
+          "name": "type",
+          "json_bytes": 17
+        },
+        {
+          "name": "cast_visuals",
+          "json_bytes": 17
+        },
+        {
+          "name": "projectiles",
+          "json_bytes": 16
+        },
+        {
+          "name": "result",
+          "json_bytes": 13
+        },
+        {
+          "name": "height",
+          "json_bytes": 12
+        },
+        {
+          "name": "width",
+          "json_bytes": 11
+        },
+        {
+          "name": "tick",
+          "json_bytes": 10
+        },
+        {
+          "name": "units",
+          "json_bytes": 10
+        },
+        {
+          "name": "seq",
+          "json_bytes": 8
+        }
+      ],
+      "nested": {
+        "hand": 1429,
+        "preview": 358,
+        "companion": 365,
+        "players": 876,
+        "effects_per_player": [
+          236,
+          236
+        ],
+        "event_count": 4,
+        "projectile_count": 0
+      },
+      "variants": {
+        "baseline_js": {
+          "json": 4309,
+          "gzip": 1077
+        },
+        "without_static_card_fields": {
+          "json": 2911,
+          "gzip": 844
+        },
+        "short_keys": {
+          "json": 2628,
+          "gzip": 735
+        },
+        "without_visual_events": {
+          "json": 3869,
+          "gzip": 1005
+        },
+        "without_player_speed": {
+          "json": 4287,
+          "gzip": 1071
+        }
+      },
+      "raw_fields": {
+        "type": 17,
+        "tick": 10,
+        "elapsed": 27,
+        "mana_accelerated": 24,
+        "result": 13,
+        "width": 13,
+        "height": 14,
+        "players": 946,
+        "units": 10,
+        "projectiles": 16,
+        "visual_effects": 507,
+        "cast_visuals": 17,
+        "area_visuals": 187,
+        "private": 2599,
+        "seq": 8,
+        "ack_token": 46
+      },
+      "raw_private_fields": {
+        "mana": 25,
+        "steal_notices": 18,
+        "mana_max": 15,
+        "move_cards": 15,
+        "hand": 1452,
+        "preview": 372,
+        "companion": 381,
+        "companion_count": 19,
+        "companion_ready": 23,
+        "companion_remaining": 40,
+        "companion_full": 21,
+        "move_regen_progress": 25,
+        "move_regen_interval": 25,
+        "move_active": 19,
+        "move_window_active": 26,
+        "move_window_duration": 26,
+        "move_window_remaining": 27,
+        "casting": 15,
+        "cast_queue_rejections": 25
+      },
+      "raw_bytes_check": 4471
+    },
+    {
+      "name": "multiple-projectiles",
+      "tick": 11,
+      "hz": 6,
+      "description": "万弹多弹道同时存在",
+      "json_bytes": 4346,
+      "gzip_bytes": 1201,
+      "fields": [
+        {
+          "name": "private",
+          "json_bytes": 2546
+        },
+        {
+          "name": "players",
+          "json_bytes": 887
+        },
+        {
+          "name": "projectiles",
+          "json_bytes": 577
+        },
+        {
+          "name": "ack_token",
+          "json_bytes": 46
+        },
+        {
+          "name": "elapsed",
+          "json_bytes": 29
+        },
+        {
+          "name": "mana_accelerated",
+          "json_bytes": 24
+        },
+        {
+          "name": "visual_effects",
+          "json_bytes": 19
+        },
+        {
+          "name": "type",
+          "json_bytes": 17
+        },
+        {
+          "name": "cast_visuals",
+          "json_bytes": 17
+        },
+        {
+          "name": "area_visuals",
+          "json_bytes": 17
+        },
+        {
+          "name": "result",
+          "json_bytes": 13
+        },
+        {
+          "name": "height",
+          "json_bytes": 12
+        },
+        {
+          "name": "width",
+          "json_bytes": 11
+        },
+        {
+          "name": "units",
+          "json_bytes": 10
+        },
+        {
+          "name": "tick",
+          "json_bytes": 9
+        },
+        {
+          "name": "seq",
+          "json_bytes": 7
+        }
+      ],
+      "nested": {
+        "hand": 1417,
+        "preview": 353,
+        "companion": 365,
+        "players": 877,
+        "effects_per_player": [
+          236,
+          236
+        ],
+        "event_count": 0,
+        "projectile_count": 6
+      },
+      "variants": {
+        "baseline_js": {
+          "json": 4258,
+          "gzip": 1093
+        },
+        "without_static_card_fields": {
+          "json": 2864,
+          "gzip": 901
+        },
+        "short_keys": {
+          "json": 2617,
+          "gzip": 731
+        },
+        "without_visual_events": {
+          "json": 4258,
+          "gzip": 1093
+        },
+        "without_player_speed": {
+          "json": 4236,
+          "gzip": 1085
+        }
+      },
+      "raw_fields": {
+        "type": 17,
+        "tick": 9,
+        "elapsed": 29,
+        "mana_accelerated": 24,
+        "result": 13,
+        "width": 13,
+        "height": 14,
+        "players": 947,
+        "units": 10,
+        "projectiles": 577,
+        "visual_effects": 19,
+        "cast_visuals": 17,
+        "area_visuals": 17,
+        "private": 2570,
+        "seq": 7,
+        "ack_token": 46
+      },
+      "raw_private_fields": {
+        "mana": 24,
+        "steal_notices": 18,
+        "mana_max": 15,
+        "move_cards": 15,
+        "hand": 1432,
+        "preview": 365,
+        "companion": 381,
+        "companion_count": 19,
+        "companion_ready": 23,
+        "companion_remaining": 39,
+        "companion_full": 21,
+        "move_regen_progress": 25,
+        "move_regen_interval": 25,
+        "move_active": 19,
+        "move_window_active": 26,
+        "move_window_duration": 26,
+        "move_window_remaining": 27,
+        "casting": 15,
+        "cast_queue_rejections": 25
+      },
+      "raw_bytes_check": 4346
+    },
+    {
+      "name": "final-player1",
+      "tick": 60,
+      "hz": 3,
+      "description": "终局，玩家1",
+      "json_bytes": 4051,
+      "gzip_bytes": 1206,
+      "fields": [
+        {
+          "name": "private",
+          "json_bytes": 2559
+        },
+        {
+          "name": "players",
+          "json_bytes": 871
+        },
+        {
+          "name": "visual_effects",
+          "json_bytes": 233
+        },
+        {
+          "name": "ack_token",
+          "json_bytes": 46
+        },
+        {
+          "name": "result",
+          "json_bytes": 43
+        },
+        {
+          "name": "elapsed",
+          "json_bytes": 28
+        },
+        {
+          "name": "mana_accelerated",
+          "json_bytes": 24
+        },
+        {
+          "name": "type",
+          "json_bytes": 17
+        },
+        {
+          "name": "cast_visuals",
+          "json_bytes": 17
+        },
+        {
+          "name": "area_visuals",
+          "json_bytes": 17
+        },
+        {
+          "name": "projectiles",
+          "json_bytes": 16
+        },
+        {
+          "name": "height",
+          "json_bytes": 12
+        },
+        {
+          "name": "width",
+          "json_bytes": 11
+        },
+        {
+          "name": "units",
+          "json_bytes": 10
+        },
+        {
+          "name": "tick",
+          "json_bytes": 9
+        },
+        {
+          "name": "seq",
+          "json_bytes": 7
+        }
+      ],
+      "nested": {
+        "hand": 1427,
+        "preview": 354,
+        "companion": 365,
+        "players": 861,
+        "effects_per_player": [
+          236,
+          236
+        ],
+        "event_count": 2,
+        "projectile_count": 0
+      },
+      "variants": {
+        "baseline_js": {
+          "json": 3937,
+          "gzip": 1084
+        },
+        "without_static_card_fields": {
+          "json": 2543,
+          "gzip": 793
+        },
+        "short_keys": {
+          "json": 2320,
+          "gzip": 732
+        },
+        "without_visual_events": {
+          "json": 3723,
+          "gzip": 1031
+        },
+        "without_player_speed": {
+          "json": 3915,
+          "gzip": 1077
+        }
+      },
+      "raw_fields": {
+        "type": 17,
+        "tick": 9,
+        "elapsed": 28,
+        "mana_accelerated": 24,
+        "result": 43,
+        "width": 13,
+        "height": 14,
+        "players": 931,
+        "units": 10,
+        "projectiles": 16,
+        "visual_effects": 257,
+        "cast_visuals": 17,
+        "area_visuals": 17,
+        "private": 2585,
+        "seq": 7,
+        "ack_token": 46
+      },
+      "raw_private_fields": {
+        "mana": 25,
+        "steal_notices": 18,
+        "mana_max": 15,
+        "move_cards": 15,
+        "hand": 1444,
+        "preview": 366,
+        "companion": 381,
+        "companion_count": 19,
+        "companion_ready": 23,
+        "companion_remaining": 40,
+        "companion_full": 21,
+        "move_regen_progress": 25,
+        "move_regen_interval": 25,
+        "move_active": 19,
+        "move_window_active": 26,
+        "move_window_duration": 26,
+        "move_window_remaining": 27,
+        "casting": 15,
+        "cast_queue_rejections": 25
+      },
+      "raw_bytes_check": 4051
+    },
+    {
+      "name": "final-player2",
+      "tick": 61,
+      "hz": 3,
+      "description": "终局，玩家2",
+      "json_bytes": 4037,
+      "gzip_bytes": 1215,
+      "fields": [
+        {
+          "name": "private",
+          "json_bytes": 2544
+        },
+        {
+          "name": "players",
+          "json_bytes": 871
+        },
+        {
+          "name": "visual_effects",
+          "json_bytes": 233
+        },
+        {
+          "name": "ack_token",
+          "json_bytes": 46
+        },
+        {
+          "name": "result",
+          "json_bytes": 43
+        },
+        {
+          "name": "elapsed",
+          "json_bytes": 27
+        },
+        {
+          "name": "mana_accelerated",
+          "json_bytes": 24
+        },
+        {
+          "name": "type",
+          "json_bytes": 17
+        },
+        {
+          "name": "cast_visuals",
+          "json_bytes": 17
+        },
+        {
+          "name": "area_visuals",
+          "json_bytes": 17
+        },
+        {
+          "name": "projectiles",
+          "json_bytes": 16
+        },
+        {
+          "name": "height",
+          "json_bytes": 12
+        },
+        {
+          "name": "width",
+          "json_bytes": 11
+        },
+        {
+          "name": "units",
+          "json_bytes": 10
+        },
+        {
+          "name": "tick",
+          "json_bytes": 9
+        },
+        {
+          "name": "seq",
+          "json_bytes": 7
+        }
+      ],
+      "nested": {
+        "hand": 1413,
+        "preview": 353,
+        "companion": 365,
+        "players": 861,
+        "effects_per_player": [
+          236,
+          236
+        ],
+        "event_count": 2,
+        "projectile_count": 0
+      },
+      "variants": {
+        "baseline_js": {
+          "json": 3921,
+          "gzip": 1089
+        },
+        "without_static_card_fields": {
+          "json": 2534,
+          "gzip": 790
+        },
+        "short_keys": {
+          "json": 2304,
+          "gzip": 750
+        },
+        "without_visual_events": {
+          "json": 3707,
+          "gzip": 1037
+        },
+        "without_player_speed": {
+          "json": 3899,
+          "gzip": 1083
+        }
+      },
+      "raw_fields": {
+        "type": 17,
+        "tick": 9,
+        "elapsed": 27,
+        "mana_accelerated": 24,
+        "result": 43,
+        "width": 13,
+        "height": 14,
+        "players": 931,
+        "units": 10,
+        "projectiles": 16,
+        "visual_effects": 257,
+        "cast_visuals": 17,
+        "area_visuals": 17,
+        "private": 2572,
+        "seq": 7,
+        "ack_token": 46
+      },
+      "raw_private_fields": {
+        "mana": 25,
+        "steal_notices": 18,
+        "mana_max": 15,
+        "move_cards": 15,
+        "hand": 1432,
+        "preview": 365,
+        "companion": 381,
+        "companion_count": 19,
+        "companion_ready": 23,
+        "companion_remaining": 40,
+        "companion_full": 21,
+        "move_regen_progress": 25,
+        "move_regen_interval": 25,
+        "move_active": 19,
+        "move_window_active": 26,
+        "move_window_duration": 26,
+        "move_window_remaining": 27,
+        "casting": 15,
+        "cast_queue_rejections": 25
+      },
+      "raw_bytes_check": 4037
+    }
+  ]
+}

@@ -1,0 +1,84 @@
+{
+  "desktop": {
+    "width": 1067,
+    "height": 800,
+    "fieldTop": 240,
+    "cardTop": 646,
+    "cardBottom": 758,
+    "manaY": 779,
+    "cancelTop": 674,
+    "colors": {}
+  },
+  "mobile": {
+    "width": 1280,
+    "height": 588,
+    "fieldTop": 128,
+    "cardTop": 425,
+    "cardBottom": 535,
+    "manaY": 555,
+    "cancelTop": 453,
+    "colors": {}
+  },
+  "fieldWidth": 910,
+  "offsets": [
+    -358,
+    -218,
+    -80,
+    34,
+    148,
+    262,
+    350
+  ],
+  "widths": [
+    110,
+    108,
+    100,
+    100,
+    100,
+    100,
+    58
+  ],
+  "colors": {
+    "background": "#102124",
+    "field": "#263f39",
+    "border": "#a7c4a7",
+    "friendly": "#74d1f3",
+    "enemy": "#ffb374",
+    "overlay": "rgba(32,36,42,0.76)",
+    "accent": "#e8cf83",
+    "card": "#64857b",
+    "cardBorder": "#cad7bf",
+    "text": "#ffffff",
+    "healthBackground": "#551f26",
+    "healthFill": "#76e89b",
+    "manaBackground": "#243133",
+    "manaFill": "#70c0ec",
+    "target": "#8e9a99",
+    "path": "#d4e9a9",
+    "point": "#ffffff",
+    "healthSelf": "#76e89b",
+    "healthAlly": "#65aaff",
+    "healthEnemy": "#ff6868",
+    "projectileBlue": "#61beff",
+    "projectileOrange": "#ffa04d"
+  },
+  "targetRadius": 3,
+  "previewRadius": 8,
+  "previewWidth": 4,
+  "lineWidth": 2,
+  "unitPointRadius": 3,
+  "healthWidth": 45,
+  "healthOffset": 20,
+  "hudFont": 14,
+  "healthHeight": 4,
+  "timerFont": 18,
+  "manaNotice": {
+    "duration": 3,
+    "text": "魔力恢复加速",
+    "y": 0.1
+  },
+  "disarmEffect": {
+    "fillAlpha": 0.34,
+    "edgeAlpha": 0.9
+  }
+}

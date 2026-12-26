@@ -1,0 +1,186 @@
+# 机制规格总索引
+
+“实现已核对”只表示本次按当前代码与配置整理，不代表历史资料已全部覆盖或实机验收通过；“证据不足”表示当前尚无法形成完整独立机制规格，不能凭此断言从未研究。
+
+以下状态是规格证据状态，不是可选卡牌清单或运行时功能开关。
+
+## 公共机制
+
+- [自动释放与目标选择](mechanics/auto-target.md)
+- [普通攻击：资格、阶段和弹道](mechanics/basic-attacks.md)
+- [出牌、效果调用和召唤生命周期](mechanics/casting-and-summons.md)
+- [回响与效果来源](mechanics/echoes.md)
+- [世界几何、视角与投影](mechanics/geometry.md)
+- [生命、护盾、治疗与属性修正](mechanics/health-and-modifiers.md)
+- [等级、配置表与效果等级](mechanics/levels.md)
+- [移动、碰撞与控制](mechanics/movement-control.md)
+- [阵营、倒地和救援](mechanics/multiplayer.md)
+- [魔力、移动卡与手牌资源](mechanics/resources.md)
+- [战斗结算与效果生命周期](mechanics/settlement.md)
+
+## 卡牌
+
+- [复制](cards/spell_copy.md) — `spell_copy` — 实现已核对
+- [扫把](cards/flying_broomstick.md) — `flying_broomstick` — 实现已核对
+- [肿胀](cards/strengthen_liquid.md) — `strengthen_liquid` — 实现已核对
+- [飞沙](cards/exploding_sand.md) — `exploding_sand` — 实现已核对
+- [黑猪](cards/resource_beast.md) — `resource_beast` — 证据不足
+- [雪人](cards/slipping_snowman.md) — `slipping_snowman` — 证据不足
+- [小鸟](cards/circling_birds.md) — `circling_birds` — 实现已核对
+- [雾](cards/hiding_fog.md) — `hiding_fog` — 实现已核对
+- [壁炉](cards/teleporting_fireplace.md) — `teleporting_fireplace` — 证据不足
+- [变形](cards/bouncing_control.md) — `bouncing_control` — 实现已核对
+- [群体传送](cards/group_teleport.md) — `group_teleport` — 实现已核对
+- [死神书](cards/killing_book.md) — `killing_book` — 证据不足
+- [混淆](cards/cast_reverser.md) — `cast_reverser` — 实现已核对
+- [自动化动物生成柜](cards/animal_generating_cabinet.md) — `animal_generating_cabinet` — 证据不足
+- [自动化咒语生成器](cards/spell_generator.md) — `spell_generator` — 证据不足
+- [蜘蛛](cards/six_spiders.md) — `six_spiders` — 实现已核对
+- [麻绳](cards/gathering_control.md) — `gathering_control` — 证据不足
+- [单书](cards/one_book.md) — `one_book` — 实现已核对
+- [火蛇](cards/splitting_snake.md) — `splitting_snake` — 证据不足
+- [货拉拉](cards/enemy_puller.md) — `enemy_puller` — 证据不足
+- [马人](cards/centaur_archer.md) — `centaur_archer` — 实现已核对
+- [苍蝇](cards/biting_flies.md) — `biting_flies` — 实现已核对
+- [吊针](cards/healing_drip.md) — `healing_drip` — 实现已核对
+- [除武](cards/disarming.md) — `disarming` — 实现已核对
+- [水泥](cards/protective_control.md) — `protective_control` — 证据不足
+- [紫盾](cards/teleporting_shield.md) — `teleporting_shield` — 证据不足
+- [白鲜](cards/area_heal.md) — `area_heal` — 实现已核对
+- [烟花盒](cards/firework_shooter.md) — `firework_shooter` — 实现已核对
+- [炸弹盒](cards/bomb_making_box.md) — `bomb_making_box` — 证据不足
+- [小盾](cards/small_shield.md) — `small_shield` — 实现已核对
+- [范围增加器](cards/area_increaser.md) — `area_increaser` — 证据不足
+- [推推](cards/enemy_pusher.md) — `enemy_pusher` — 证据不足
+- [充气](cards/local_control.md) — `local_control` — 实现已核对
+- [盘子](cards/retreating_disk.md) — `retreating_disk` — 证据不足
+- [翻书](cards/randomized_book.md) — `randomized_book` — 实现已核对
+- [靴子](cards/random_teleporter.md) — `random_teleporter` — 证据不足
+- [雪球](cards/growing_snowball.md) — `growing_snowball` — 实现已核对
+- [蝎子](cards/accelerating_scorpion.md) — `accelerating_scorpion` — 证据不足
+- [推](cards/pusher.md) — `pusher` — 证据不足
+- [衣服](cards/reinforcing_cloth.md) — `reinforcing_cloth` — 证据不足
+- [拉](cards/puller.md) — `puller` — 证据不足
+- [奶鼠](cards/healing_mouse.md) — `healing_mouse` — 证据不足
+- [插秧](cards/spell_eliminator.md) — `spell_eliminator` — 证据不足
+- [弹珠](cards/bouncing_marble.md) — `bouncing_marble` — 实现已核对
+- [好运泉水](cards/probability_booster.md) — `probability_booster` — 证据不足
+- [礼物盒](cards/controlling_box.md) — `controlling_box` — 实现已核对
+- [热流](cards/attack_adding_cone.md) — `attack_adding_cone` — 实现已核对
+- [火](cards/burning_fire.md) — `burning_fire` — 证据不足
+- [毒](cards/slowing_poison.md) — `slowing_poison` — 实现已核对
+- [打球](cards/returning_ball.md) — `returning_ball` — 证据不足
+- [风](cards/blowing_wind.md) — `blowing_wind` — 实现已核对
+- [白火](cards/merging_fire.md) — `merging_fire` — 实现已核对
+- [马鸡](cards/box_and_bird.md) — `box_and_bird` — 证据不足
+- [飞鸟](cards/protective_bird.md) — `protective_bird` — 实现已核对
+- [神锋](cards/bouncing_dart.md) — `bouncing_dart` — 实现已核对
+- [大猪](cards/charging_pig.md) — `charging_pig` — 实现已核对
+- [小电](cards/moving_cloud.md) — `moving_cloud` — 实现已核对
+- [茶壶](cards/hitting_teapot.md) — `hitting_teapot` — 证据不足
+- [雷鸟](cards/thunderbird.md) — `thunderbird` — 证据不足
+- [小猫](cards/splitting_cat.md) — `splitting_cat` — 实现已核对
+- [陀螺](cards/robbing_spinner.md) — `robbing_spinner` — 证据不足
+- [偷偷](cards/card_stealer.md) — `card_stealer` — 实现已核对
+- [信](cards/threatening_letter.md) — `threatening_letter` — 证据不足
+- [钩子](cards/forced_puller.md) — `forced_puller` — 实现已核对
+- [分身](cards/player_clone.md) — `player_clone` — 实现已核对
+- [萌卡](cards/speed_increasing_dancer.md) — `speed_increasing_dancer` — 证据不足
+- [水晶球](cards/crystal_ball.md) — `crystal_ball` — 实现已核对
+- [萝卜](cards/control_immune_carrot.md) — `control_immune_carrot` — 实现已核对
+- [跳跳糖](cards/bouncing_particle.md) — `bouncing_particle` — 证据不足
+- [复苏](cards/speed_increasing_spell.md) — `speed_increasing_spell` — 实现已核对
+- [四分](cards/cutting_obstacle.md) — `cutting_obstacle` — 证据不足
+- [棋子兵](cards/growing_piece.md) — `growing_piece` — 证据不足
+- [后跳鸟](cards/escaping_bird.md) — `escaping_bird` — 证据不足
+- [巨怪](cards/troll.md) — `troll` — 实现已核对
+- [资源鸟](cards/resource_bird.md) — `resource_bird` — 证据不足
+- [冰冻](cards/freezing_zone.md) — `freezing_zone` — 实现已核对
+- [小马](cards/recovering_horse.md) — `recovering_horse` — 证据不足
+- [犀牛](cards/exploding_rhino.md) — `exploding_rhino` — 实现已核对
+- [饭桌](cards/animal_making_table.md) — `animal_making_table` — 证据不足
+- [霹雳](cards/bouncing_aoe.md) — `bouncing_aoe` — 实现已核对
+- [螃蟹](cards/self_protecting_crab.md) — `self_protecting_crab` — 实现已核对
+- [蝙蝠](cards/layered_bats.md) — `layered_bats` — 证据不足
+- [钻](cards/linked_damage.md) — `linked_damage` — 实现已核对
+- [蜘蛛窝](cards/spider_maker.md) — `spider_maker` — 实现已核对
+- [粉鸟](cards/random_flying_bird.md) — `random_flying_bird` — 证据不足
+- [小龙](cards/spark_shooting_dragon.md) — `spark_shooting_dragon` — 实现已核对
+- [大盾](cards/big_shield.md) — `big_shield` — 实现已核对
+- [树](cards/pulling_tree.md) — `pulling_tree` — 证据不足
+- [跑马](cards/layered_horses.md) — `layered_horses` — 证据不足
+- [煤气炉](cards/fire_ring.md) — `fire_ring` — 证据不足
+- [弹弓](cards/slingshot.md) — `slingshot` — 实现已核对
+- [水枪](cards/water_gun.md) — `water_gun` — 实现已核对
+- [默](cards/invincible_mover.md) — `invincible_mover` — 实现已核对
+- [雪怪](cards/snow_beast.md) — `snow_beast` — 证据不足
+- [瓶子](cards/accelerating_bottle.md) — `accelerating_bottle` — 实现已核对
+- [黑衣人](cards/dark_caster.md) — `dark_caster` — 证据不足
+- [大运](cards/charged_truck.md) — `charged_truck` — 实现已核对
+- [猴子](cards/escaping_monkey.md) — `escaping_monkey` — 证据不足
+- [水怪](cards/aquatic_monster.md) — `aquatic_monster` — 证据不足
+- [瓜](cards/killing_melon.md) — `killing_melon` — 实现已核对
+- [墩子](cards/self_protecting_statue.md) — `self_protecting_statue` — 实现已核对
+- [白龙](cards/fire_breathing_dragon.md) — `fire_breathing_dragon` — 实现已核对
+- [雷](cards/random_lightning.md) — `random_lightning` — 实现已核对
+- [水牢](cards/long_mobile_control.md) — `long_mobile_control` — 证据不足
+- [巨怪增强器](cards/troll_strengthener.md) — `troll_strengthener` — 证据不足
+- [多冰](cards/multi_ice.md) — `multi_ice` — 实现已核对
+- [毒液发射器](cards/toxic_caster.md) — `toxic_caster` — 证据不足
+- [大猫](cards/biting_cat.md) — `biting_cat` — 实现已核对
+- [辣条](cards/growing_spicy_stick.md) — `growing_spicy_stick` — 证据不足
+- [龙蛋](cards/hatching_dragon_egg.md) — `hatching_dragon_egg` — 实现已核对
+- [凤凰](cards/healing_bird.md) — `healing_bird` — 证据不足
+- [烟花](cards/explosive_firework.md) — `explosive_firework` — 实现已核对
+- [三书](cards/three_books.md) — `three_books` — 实现已核对
+- [班](cards/inescapable_classroom.md) — `inescapable_classroom` — 证据不足
+- [鱿鱼](cards/tentacle_squid.md) — `tentacle_squid` — 证据不足
+- [狗](cards/cost_reducing_dog.md) — `cost_reducing_dog` — 实现已核对
+- [螺](cards/cost_reducing_snail.md) — `cost_reducing_snail` — 实现已核对
+- [卡姐](cards/storm_caster.md) — `storm_caster` — 证据不足
+- [丹妈](cards/healing_companion.md) — `healing_companion` — 证据不足
+- [画家](cards/resource_painter.md) — `resource_painter` — 实现已核对
+- [禁卡师](cards/casting_restrictor.md) — `casting_restrictor` — 证据不足
+- [艾薇](cards/animal_eater.md) — `animal_eater` — 实现已核对
+- [凯爹](cards/attack_adder.md) — `attack_adder` — 证据不足
+- [车](cards/vehicle.md) — `vehicle` — 证据不足
+- [棒球妹](cards/ball_striker.md) — `ball_striker` — 实现已核对
+- [大敏](cards/spell_copier.md) — `spell_copier` — 实现已核对
+- [增伤者](cards/damage_increaser.md) — `damage_increaser` — 实现已核对
+- [胖子](cards/giant_kicker.md) — `giant_kicker` — 证据不足
+- [大哈](cards/life_reviver.md) — `life_reviver` — 证据不足
+- [扫地](cards/ground_cleaner.md) — `ground_cleaner` — 证据不足
+- [三兄弟](cards/three_fighters.md) — `three_fighters` — 实现已核对
+- [小敏](cards/spell_stealer.md) — `spell_stealer` — 证据不足
+- [老邓](cards/card_enhancer.md) — `card_enhancer` — 证据不足
+- [弹道阻挡者](cards/projectile_stopper.md) — `projectile_stopper` — 证据不足
+- [龙叔](cards/player_striker.md) — `player_striker` — 证据不足
+- [纽纽](cards/small_animal_maker.md) — `small_animal_maker` — 证据不足
+- [双子](cards/twin_fighters.md) — `twin_fighters` — 实现已核对
+- [传送伙伴](cards/teleporting_companion.md) — `teleporting_companion` — 实现已核对
+- [放动物的伙伴](cards/animal_casting_companion.md) — `animal_casting_companion` — 证据不足
+- [小哈](cards/striker_companion.md) — `striker_companion` — 证据不足
+- [狼人](cards/werewolf.md) — `werewolf` — 证据不足
+
+## 回响
+
+- [六个伙伴的](echoes/six_companion_carrier.md) — `six_companion_carrier` — 实现已核对
+- [到处乱走的](echoes/resource_converter.md) — `resource_converter` — 实现已核对
+- [养大动物的](echoes/big_animal_strengthener.md) — `big_animal_strengthener` — 实现已核对
+- [乱跳难抓的](echoes/teleporter.md) — `teleporter` — 实现已核对
+- [挨打奶人的](echoes/healer.md) — `healer` — 实现已核对
+- [平A打人的](echoes/normal_attack_striker.md) — `normal_attack_striker` — 实现已核对
+- [叠条喊人的](echoes/dark_caster_commander.md) — `dark_caster_commander` — 实现已核对
+- [拉线强化的](echoes/bond_strengthener.md) — `bond_strengthener` — 实现已核对
+- [五费一个的](echoes/five_cost_animal_strengthener.md) — `five_cost_animal_strengthener` — 实现已核对
+- [三种调子的](echoes/card_order_strengthener.md) — `card_order_strengthener` — 实现已核对
+- [放小法术的](echoes/cheap_spell_caster.md) — `cheap_spell_caster` — 实现已核对
+- [放大法术的](echoes/expensive_spell_caster.md) — `expensive_spell_caster` — 实现已核对
+- [动物进化的](echoes/animal_evolver.md) — `animal_evolver` — 证据不足
+- [天上锤人的](echoes/cross_field_striker.md) — `cross_field_striker` — 证据不足
+- [养小动物的](echoes/small_animal_keeper.md) — `small_animal_keeper` — 证据不足
+- [法术进化的](echoes/spell_evolver.md) — `spell_evolver` — 证据不足
+- [三种颜色的](echoes/three_colored.md) — `three_colored` — 实现已核对
+- [放组合技的](echoes/spell_composer.md) — `spell_composer` — 证据不足
+- [放黑魔法的](echoes/dark_spell_caster.md) — `dark_spell_caster` — 证据不足
+

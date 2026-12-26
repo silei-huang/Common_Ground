@@ -1,0 +1,16 @@
+#!/bin/sh
+ROOT=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+case "$1" in
+  version) shift; exec python3 "$ROOT/management/component_build.py" controller version "$@" ;;
+esac
+case "$1" in
+  setup)
+    if [ "${CG_SETUP_PREPARED:-}" != "1" ]; then
+      python3 "$ROOT/management/component_build.py" controller build || exit $?
+    fi
+    export CG_SETUP_PREPARED=1
+    ;;
+esac
+PYTHON="$ROOT/controller/.venv/bin/python"
+if [ ! -x "$PYTHON" ]; then echo '缺少项目 Python 环境：请先运行 python3 -m venv controller/.venv 并安装 controller/requirements.txt' >&2; exit 1; fi
+exec "$PYTHON" "$ROOT/management/cg_cli.py" controller "$@"

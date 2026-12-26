@@ -1,0 +1,5 @@
+#!/bin/sh
+ROOT=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+PYTHON="$ROOT/controller/.venv/bin/python"
+if [ ! -x "$PYTHON" ]; then echo '缺少项目 Python 环境，请先按项目说明准备 controller/.venv' >&2; exit 1; fi
+exec "$PYTHON" "$ROOT/management/public_start.py" "$@"

@@ -1,0 +1,41 @@
+import assert from 'node:assert/strict';import {isSnapshot} from '../../client/src/snapshot.ts';
+const s={type:'snapshot',seq:0,ack_token:'0123456789abcdef0123456789abcdef',tick:0,elapsed:0,mana_accelerated:false,result:null,width:200,height:160,players:[{id:1,position:{x:1,y:2},target:{x:3,y:4},facing:0,hit_radius:5,health:100,max_health:100,effects:{block_move:false,block_cast:false,block_attack:false,control_immune:false}}],projectiles:[],visual_effects:[],cast_visuals:[],area_visuals:[],private:{mana:5,mana_max:10,companion_full:55,move_regen_progress:0,move_regen_interval:1,move_active:false,move_window_active:false,move_window_duration:.9,move_window_remaining:0,move_cards:30,hand:[],preview:null,companion:null,companion_count:0,companion_ready:false,companion_remaining:0,casting:false,cast_queue_rejections:0}};assert(isSnapshot(s));const legacy={...s};delete legacy.area_visuals;assert(isSnapshot(legacy));assert(!isSnapshot({...s,area_visuals:[{center:{x:1,y:1},radius:2,progress:1.1,visual:'biting_cat'}]}));const card={id:101,kind:'test_stop',level:1,cost:2,display_name:'test_stop',category:'spell',target_mode:'point',preview_type:'path',available:true};assert(isSnapshot({...s,private:{...s.private,hand:[card]}}));assert(!isSnapshot({...s,private:{...s.private,hand:[{...card,preview_type:'invalid'}]}}));assert(isSnapshot({...s,visual_effects:[{id:1,kind:'damage',origin:{x:50,y:80},direction:{x:0,y:0},width:0,tick:1,amount:43}]}));assert(!isSnapshot({...s,visual_effects:[{id:1,kind:'damage',origin:{x:NaN,y:80},direction:{x:0,y:0},width:0,tick:1,amount:43}]}));assert(!isSnapshot({...s,ack_token:'bad'}));assert(!isSnapshot({...s,seq:-1}));assert(!isSnapshot({...s,players:[{...s.players[0],position:{x:NaN,y:0}}]}));assert(!isSnapshot({...s,private:null}));console.log('PASS: snapshot validation before ACK');
+const ally={id:42,name:'spell_copier',position:{x:80,y:80},team:'a',hit_radius:5,health:834,max_health:834,facing:0,copy_cooldown:8,copying:true};
+assert(isSnapshot({...s,players:[{...s.players[0],control_immune_carrot_count:4}],units:[{...ally,control_immune_carrot_count:4}]}),'shadow summons can exceed the ordinary attachment limit');
+assert(!isSnapshot({...s,players:[{...s.players[0],control_immune_carrot_count:-1}]}));
+assert(isSnapshot({...s,players:[{...s.players[0],effects:{...s.players[0].effects,reverse_targets:true}}]}));
+assert(!isSnapshot({...s,players:[{...s.players[0],effects:{...s.players[0].effects,reverse_targets:'yes'}}]}));
+assert(isSnapshot({...s,units:[ally]}));
+assert(isSnapshot({...s,units:[{...ally,owner:3}]}));
+assert(!isSnapshot({...s,units:[{...ally,owner:0}]}));
+assert(!isSnapshot({...s,units:[{...ally,owner:'3'}]}));
+assert(!isSnapshot({...s,units:[{...ally,copy_cooldown:-1}]}));
+assert(!isSnapshot({...s,units:[{...ally,copying:'yes'}]}));
+assert(isSnapshot({...s,private:{...s.private,hand:[{...card,max_cast_distance:30}]}}));
+assert(!isSnapshot({...s,private:{...s.private,hand:[{...card,max_cast_distance:-1}]}}));
+assert(isSnapshot({...s,players:[{...s.players[0],shield:42}],units:[{...ally,shield:7}]}));
+assert(!isSnapshot({...s,players:[{...s.players[0],shield:-1}]}));
+assert(!isSnapshot({...s,units:[{...ally,shield:NaN}]}));
+assert(isSnapshot({...s,area_visuals:[{center:{x:1,y:2},radius:20,progress:.5,visual:'big_shield',health:555,max_health:1110}]}));
+assert(!isSnapshot({...s,area_visuals:[{center:{x:1,y:2},radius:20,progress:.5,visual:'big_shield',health:NaN,max_health:1110}]}));
+assert(!isSnapshot({...s,private:{...s.private,hand:[{...card,source_marker:'invalid'}]}}));
+
+assert(isSnapshot({...s,private:{...s.private,echo:'expensive_spell_caster',echo_cast_count:2,hand:[{...card,expensive_spell_caster_bonus:true}]}}));
+assert(isSnapshot({...s,private:{...s.private,echo:'card_order_strengthener',card_order_strengthener_sequence:[5,3]}}));
+assert(!isSnapshot({...s,private:{...s.private,echo:'card_order_strengthener',card_order_strengthener_sequence:[5,3,2]}}));
+assert(!isSnapshot({...s,private:{...s.private,echo:'card_order_strengthener',card_order_strengthener_sequence:[-1]}}));
+assert(!isSnapshot({...s,private:{...s.private,echo:'other'}}));
+assert(isSnapshot({...s,private:{...s.private,echo:'five_cost_animal_strengthener',five_cost_animal_strengthener_pieces:['bishop','castle'],five_cost_animal_strengthener_preview:'knight',five_cost_animal_strengthener_stored_mana:4}}));
+assert(!isSnapshot({...s,private:{...s.private,echo:'five_cost_animal_strengthener',five_cost_animal_strengthener_pieces:['king']}}));
+assert(!isSnapshot({...s,private:{...s.private,echo:'five_cost_animal_strengthener',five_cost_animal_strengthener_pieces:['bishop','bishop','castle','knight']}}));
+assert(!isSnapshot({...s,private:{...s.private,echo_cast_count:3}}));
+assert(!isSnapshot({...s,private:{...s.private,hand:[{...card,expensive_spell_caster_bonus:'yes'}]}}));
+
+const duoPlayers=[1,2,3,4].map(id=>({...s.players[0],id,team:id%2?'a':'b',downed:false,knockdowns:0}));
+const duo={...s,mode:'duo',rescue_duration:4,players:duoPlayers,result:{outcome:'team_winner',team:'a'}};assert(isSnapshot(duo));assert(isSnapshot({...duo,players:duoPlayers.filter(p=>p.id!==2)}));assert(!isSnapshot({...duo,players:[duoPlayers[0]]}));assert(!isSnapshot({...duo,players:[duoPlayers[0],duoPlayers[0]]}));assert(!isSnapshot({...duo,result:{outcome:'team_winner',team:'x'}}));assert(!isSnapshot({...duo,players:duoPlayers.map((p,i)=>i===0?{...p,downed:'yes'}:p)}));console.log('PASS: duo snapshots and team results');
+
+assert(isSnapshot({...duo,connected_slots:[true,true,false,true]}));assert(!isSnapshot({...duo,connected_slots:[true,false]}));assert(!isSnapshot({...duo,connected_slots:[true,true,'yes',true]}));
+const teammate={...s.private,player_id:3,mana:3.5,mana_max:10,echo:'cheap_spell_caster',echo_cast_count:0,hand:[{...card,id:301,display_name:'除武',cost:3,level:18}]};
+assert(isSnapshot({...duo,teammate}));
+assert(!isSnapshot({...duo,teammate:{...teammate,hand:[{...teammate.hand[0],cost:NaN}]}}));
+assert(!isSnapshot({...s,teammate}));

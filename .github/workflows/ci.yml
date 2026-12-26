@@ -1,0 +1,38 @@
+name: Build and management checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - run: rustup toolchain install stable --profile minimal
+      - run: python3 management/bump_version.py "$(cat VERSION)" --check
+      - run: python3 management/component_build.py all build
+      - run: controller/.venv/bin/python tests/managed/controller-unit.py
+      - run: python3 -m unittest discover -s tests/deployment -p 'g[23]_*.py' -v
+      - run: npm install --prefix /tmp/cg-browser playwright-core --no-audit --no-fund
+      - run: /tmp/cg-browser/node_modules/.bin/playwright-core install chromium
+      - run: controller/.venv/bin/python -m unittest discover -s tests/deployment -p "g4_*.py" -v
+        env:
+          CG_AUTH_BROWSER: "1"
+          CG_HEALTH_DIAGNOSTICS: '1'
+          CG_BUNDLED_CHROMIUM: "1"
+          CG_PLAYWRIGHT_MODULE: /tmp/cg-browser/node_modules/playwright-core/index.mjs
+      - run: controller/.venv/bin/python tests/authorization/cors.py
+        if: ${{ !cancelled() }}
+      - run: cargo test --locked --manifest-path server/Cargo.toml
+        if: ${{ !cancelled() }}
+      - run: ./cg version
+        if: ${{ !cancelled() }}

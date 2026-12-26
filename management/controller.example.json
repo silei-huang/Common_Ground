@@ -1,0 +1,6 @@
+{
+  "controller_config": "/private/controller/controller.json",
+  "gateway_secret": "/private/controller/gateway.secret",
+  "controller_port": 9604,
+  "gateway_port": 9605
+}

@@ -1,0 +1,12 @@
+{
+  "server_id": "S1",
+  "ledger": "/private/server/ledger.json",
+  "admin_socket": "/private/server/admin.sock",
+  "management_secret": "/private/server/management.secret",
+  "battle_secret": "/private/server/battle.secret",
+  "gateway_access_secret": "/private/server/gateway-access.secret",
+  "package_directory": "/private/server/packages",
+  "server_port": 9601,
+  "gateway_port": 9602,
+  "capacity": 2
+}

@@ -1,0 +1,10 @@
+import assert from 'node:assert/strict';
+import {CardNotices} from '../../client/src/card-notices.ts';
+const n=new CardNotices();
+n.accept([[1,'复制玩家 2 的 除你武器',60]],60,100);
+n.accept([[1,'复制玩家 2 的 除你武器',60],[2,'玩家 2 赠予：烟花',61]],61,200);
+assert.deepEqual(n.visible(200),['复制玩家 2 的 除你武器','玩家 2 赠予：烟花']);
+assert.deepEqual(n.visible(3150),['玩家 2 赠予：烟花']);
+n.accept([[3,'过期',1]],250,3200);assert.deepEqual(n.visible(3200),[]);
+n.accept([[4,'新事件',250]],250,3200);n.clear();assert.deepEqual(n.visible(3200),[]);
+console.log('PASS card notices: repeat snapshots, multiple events, expiration and cleanup');

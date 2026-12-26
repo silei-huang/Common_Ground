@@ -1,0 +1,90 @@
+[
+  {
+    "name": "idle-player1",
+    "tick": 12,
+    "hz": 6,
+    "description": "空闲，玩家1私有快照",
+    "json_bytes": 3781,
+    "gzip_bytes": 1042
+  },
+  {
+    "name": "idle-player2",
+    "tick": 12,
+    "hz": 6,
+    "description": "空闲，玩家2私有快照",
+    "json_bytes": 3781,
+    "gzip_bytes": 1038
+  },
+  {
+    "name": "idle-next",
+    "tick": 22,
+    "hz": 6,
+    "description": "同连接下一个空闲快照",
+    "json_bytes": 3795,
+    "gzip_bytes": 1045
+  },
+  {
+    "name": "moving",
+    "tick": 32,
+    "hz": 6,
+    "description": "双端移动期间",
+    "json_bytes": 3819,
+    "gzip_bytes": 1072
+  },
+  {
+    "name": "cast-resource",
+    "tick": 192,
+    "hz": 6,
+    "description": "烟花已扣费、手牌轮转及移动卡结算",
+    "json_bytes": 3815,
+    "gzip_bytes": 1058
+  },
+  {
+    "name": "projectile",
+    "tick": 202,
+    "hz": 6,
+    "description": "烟花飞行",
+    "json_bytes": 3883,
+    "gzip_bytes": 1091
+  },
+  {
+    "name": "damage",
+    "tick": 212,
+    "hz": 6,
+    "description": "伤害反馈，玩家2",
+    "json_bytes": 4197,
+    "gzip_bytes": 1181
+  },
+  {
+    "name": "damage-heal",
+    "tick": 232,
+    "hz": 6,
+    "description": "伤害和治疗事件同时保留",
+    "json_bytes": 4471,
+    "gzip_bytes": 1207
+  },
+  {
+    "name": "multiple-projectiles",
+    "tick": 11,
+    "hz": 6,
+    "description": "万弹多弹道同时存在",
+    "json_bytes": 4346,
+    "gzip_bytes": 1201
+  },
+  {
+    "name": "final-player1",
+    "tick": 60,
+    "hz": 3,
+    "description": "终局，玩家1",
+    "json_bytes": 4051,
+    "gzip_bytes": 1206
+  },
+  {
+    "name": "final-player2",
+    "tick": 61,
+    "hz": 3,
+    "description": "终局，玩家2",
+    "json_bytes": 4037,
+    "gzip_bytes": 1215
+  }
+]

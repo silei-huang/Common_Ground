@@ -1,0 +1,1286 @@
+{
+  "method": "Offline Node JSON.stringify and zlib fast; replay only sampled frames, messages compressed independently; registration is synthetic, assumes first observed cost is instance baseline and no fees for ACK/retry; absolute overrides follow each snapshot; not an implemented protocol.",
+  "streams": [
+    {
+      "name": "book",
+      "owner": 1,
+      "registrations": [
+        {
+          "before": "book-before",
+          "json": 1202,
+          "gzip": 372,
+          "definitions": 2,
+          "instances": 6
+        },
+        {
+          "before": "book-after",
+          "json": 1542,
+          "gzip": 456,
+          "definitions": 4,
+          "instances": 4
+        }
+      ],
+      "rows": [
+        {
+          "sample": "book-before",
+          "baseline": {
+            "json": 3686,
+            "gzip": 886
+          },
+          "ten_field_deletion": {
+            "json": 2282,
+            "gzip": 683
+          },
+          "id_only_without_required_overrides": {
+            "json": 1589,
+            "gzip": 601
+          },
+          "id_and_absolute_overrides": {
+            "json": 1589,
+            "gzip": 601
+          },
+          "overrides": [],
+          "hand": [
+            100,
+            104,
+            103,
+            102
+          ],
+          "preview": 101,
+          "companion": 190
+        },
+        {
+          "sample": "book-after",
+          "baseline": {
+            "json": 3748,
+            "gzip": 1092
+          },
+          "ten_field_deletion": {
+            "json": 2358,
+            "gzip": 753
+          },
+          "id_only_without_required_overrides": {
+            "json": 1637,
+            "gzip": 627
+          },
+          "id_and_absolute_overrides": {
+            "json": 1637,
+            "gzip": 627
+          },
+          "overrides": [],
+          "hand": [
+            4294967297,
+            4294967298,
+            4294967299,
+            4294967300
+          ],
+          "preview": 101,
+          "companion": 190
+        }
+      ],
+      "avg": {
+        "baseline_gzip": 989,
+        "prototype_gzip": 614
+      },
+      "estimates": [
+        {
+          "seconds": 120,
+          "hz": 6,
+          "baseline_bytes": 712080,
+          "prototype_bytes": 442908,
+          "net_saving_bytes": 269172
+        },
+        {
+          "seconds": 120,
+          "hz": 15,
+          "baseline_bytes": 1780200,
+          "prototype_bytes": 1106028,
+          "net_saving_bytes": 674172
+        },
+        {
+          "seconds": 120,
+          "hz": 60,
+          "baseline_bytes": 7120800,
+          "prototype_bytes": 4421628,
+          "net_saving_bytes": 2699172
+        },
+        {
+          "seconds": 300,
+          "hz": 6,
+          "baseline_bytes": 1780200,
+          "prototype_bytes": 1106028,
+          "net_saving_bytes": 674172
+        },
+        {
+          "seconds": 300,
+          "hz": 15,
+          "baseline_bytes": 4450500,
+          "prototype_bytes": 2763828,
+          "net_saving_bytes": 1686672
+        },
+        {
+          "seconds": 300,
+          "hz": 60,
+          "baseline_bytes": 17802000,
+          "prototype_bytes": 11052828,
+          "net_saving_bytes": 6749172
+        }
+      ]
+    },
+    {
+      "name": "book-victim",
+      "owner": 2,
+      "registrations": [
+        {
+          "before": "book-enemy-before",
+          "json": 1209,
+          "gzip": 377,
+          "definitions": 2,
+          "instances": 6
+        },
+        {
+          "before": "book-gift",
+          "json": 423,
+          "gzip": 284,
+          "definitions": 1,
+          "instances": 1
+        }
+      ],
+      "rows": [
+        {
+          "sample": "book-enemy-before",
+          "baseline": {
+            "json": 3686,
+            "gzip": 889
+          },
+          "ten_field_deletion": {
+            "json": 2282,
+            "gzip": 685
+          },
+          "id_only_without_required_overrides": {
+            "json": 1589,
+            "gzip": 603
+          },
+          "id_and_absolute_overrides": {
+            "json": 1589,
+            "gzip": 603
+          },
+          "overrides": [],
+          "hand": [
+            201,
+            204,
+            202,
+            200
+          ],
+          "preview": 203,
+          "companion": 290
+        },
+        {
+          "sample": "book-gift",
+          "baseline": {
+            "json": 3689,
+            "gzip": 941
+          },
+          "ten_field_deletion": {
+            "json": 2294,
+            "gzip": 716
+          },
+          "id_only_without_required_overrides": {
+            "json": 1600,
+            "gzip": 618
+          },
+          "id_and_absolute_overrides": {
+            "json": 1600,
+            "gzip": 618
+          },
+          "overrides": [],
+          "hand": [
+            201,
+            204,
+            202,
+            200
+          ],
+          "preview": 8589934593,
+          "companion": 290
+        }
+      ],
+      "avg": {
+        "baseline_gzip": 915,
+        "prototype_gzip": 610.5
+      },
+      "estimates": [
+        {
+          "seconds": 120,
+          "hz": 6,
+          "baseline_bytes": 658800,
+          "prototype_bytes": 440221,
+          "net_saving_bytes": 218579
+        },
+        {
+          "seconds": 120,
+          "hz": 15,
+          "baseline_bytes": 1647000,
+          "prototype_bytes": 1099561,
+          "net_saving_bytes": 547439
+        },
+        {
+          "seconds": 120,
+          "hz": 60,
+          "baseline_bytes": 6588000,
+          "prototype_bytes": 4396261,
+          "net_saving_bytes": 2191739
+        },
+        {
+          "seconds": 300,
+          "hz": 6,
+          "baseline_bytes": 1647000,
+          "prototype_bytes": 1099561,
+          "net_saving_bytes": 547439
+        },
+        {
+          "seconds": 300,
+          "hz": 15,
+          "baseline_bytes": 4117500,
+          "prototype_bytes": 2747911,
+          "net_saving_bytes": 1369589
+        },
+        {
+          "seconds": 300,
+          "hz": 60,
+          "baseline_bytes": 16470000,
+          "prototype_bytes": 10989661,
+          "net_saving_bytes": 5480339
+        }
+      ]
+    },
+    {
+      "name": "steal",
+      "owner": 1,
+      "registrations": [
+        {
+          "before": "steal-before",
+          "json": 1230,
+          "gzip": 372,
+          "definitions": 2,
+          "instances": 6
+        },
+        {
+          "before": "steal-after",
+          "json": 190,
+          "gzip": 152,
+          "definitions": 0,
+          "instances": 1
+        }
+      ],
+      "rows": [
+        {
+          "sample": "steal-before",
+          "baseline": {
+            "json": 3696,
+            "gzip": 884
+          },
+          "ten_field_deletion": {
+            "json": 2307,
+            "gzip": 686
+          },
+          "id_only_without_required_overrides": {
+            "json": 1589,
+            "gzip": 602
+          },
+          "id_and_absolute_overrides": {
+            "json": 1589,
+            "gzip": 602
+          },
+          "overrides": [],
+          "hand": [
+            102,
+            104,
+            100,
+            103
+          ],
+          "preview": 101,
+          "companion": 190
+        },
+        {
+          "sample": "steal-after",
+          "baseline": {
+            "json": 3699,
+            "gzip": 903
+          },
+          "ten_field_deletion": {
+            "json": 2310,
+            "gzip": 707
+          },
+          "id_only_without_required_overrides": {
+            "json": 1585,
+            "gzip": 613
+          },
+          "id_and_absolute_overrides": {
+            "json": 1585,
+            "gzip": 613
+          },
+          "overrides": [],
+          "hand": [
+            101,
+            104,
+            100,
+            103
+          ],
+          "preview": 4294967297,
+          "companion": 190
+        }
+      ],
+      "avg": {
+        "baseline_gzip": 893.5,
+        "prototype_gzip": 607.5
+      },
+      "estimates": [
+        {
+          "seconds": 120,
+          "hz": 6,
+          "baseline_bytes": 643320,
+          "prototype_bytes": 437924,
+          "net_saving_bytes": 205396
+        },
+        {
+          "seconds": 120,
+          "hz": 15,
+          "baseline_bytes": 1608300,
+          "prototype_bytes": 1094024,
+          "net_saving_bytes": 514276
+        },
+        {
+          "seconds": 120,
+          "hz": 60,
+          "baseline_bytes": 6433200,
+          "prototype_bytes": 4374524,
+          "net_saving_bytes": 2058676
+        },
+        {
+          "seconds": 300,
+          "hz": 6,
+          "baseline_bytes": 1608300,
+          "prototype_bytes": 1094024,
+          "net_saving_bytes": 514276
+        },
+        {
+          "seconds": 300,
+          "hz": 15,
+          "baseline_bytes": 4020750,
+          "prototype_bytes": 2734274,
+          "net_saving_bytes": 1286476
+        },
+        {
+          "seconds": 300,
+          "hz": 60,
+          "baseline_bytes": 16083000,
+          "prototype_bytes": 10935524,
+          "net_saving_bytes": 5147476
+        }
+      ]
+    },
+    {
+      "name": "renew",
+      "owner": 1,
+      "registrations": [
+        {
+          "before": "renew-before",
+          "json": 1449,
+          "gzip": 426,
+          "definitions": 3,
+          "instances": 6
+        }
+      ],
+      "rows": [
+        {
+          "sample": "renew-before",
+          "baseline": {
+            "json": 3911,
+            "gzip": 1007
+          },
+          "ten_field_deletion": {
+            "json": 2518,
+            "gzip": 773
+          },
+          "id_only_without_required_overrides": {
+            "json": 1824,
+            "gzip": 683
+          },
+          "id_and_absolute_overrides": {
+            "json": 1824,
+            "gzip": 683
+          },
+          "overrides": [],
+          "hand": [
+            101,
+            104,
+            103,
+            102
+          ],
+          "preview": 100,
+          "companion": 190
+        },
+        {
+          "sample": "renew-after",
+          "baseline": {
+            "json": 3959,
+            "gzip": 1021
+          },
+          "ten_field_deletion": {
+            "json": 2566,
+            "gzip": 782
+          },
+          "id_only_without_required_overrides": {
+            "json": 1871,
+            "gzip": 699
+          },
+          "id_and_absolute_overrides": {
+            "json": 1970,
+            "gzip": 729
+          },
+          "overrides": [
+            {
+              "id": 101,
+              "cost": 1
+            },
+            {
+              "id": 100,
+              "cost": 1
+            },
+            {
+              "id": 103,
+              "cost": 1
+            },
+            {
+              "id": 102,
+              "cost": 1
+            },
+            {
+              "id": 104,
+              "cost": 5
+            }
+          ],
+          "hand": [
+            101,
+            100,
+            103,
+            102
+          ],
+          "preview": 104,
+          "companion": 190
+        }
+      ],
+      "avg": {
+        "baseline_gzip": 1014,
+        "prototype_gzip": 706
+      },
+      "estimates": [
+        {
+          "seconds": 120,
+          "hz": 6,
+          "baseline_bytes": 730080,
+          "prototype_bytes": 508746,
+          "net_saving_bytes": 221334
+        },
+        {
+          "seconds": 120,
+          "hz": 15,
+          "baseline_bytes": 1825200,
+          "prototype_bytes": 1271226,
+          "net_saving_bytes": 553974
+        },
+        {
+          "seconds": 120,
+          "hz": 60,
+          "baseline_bytes": 7300800,
+          "prototype_bytes": 5083626,
+          "net_saving_bytes": 2217174
+        },
+        {
+          "seconds": 300,
+          "hz": 6,
+          "baseline_bytes": 1825200,
+          "prototype_bytes": 1271226,
+          "net_saving_bytes": 553974
+        },
+        {
+          "seconds": 300,
+          "hz": 15,
+          "baseline_bytes": 4563000,
+          "prototype_bytes": 3177426,
+          "net_saving_bytes": 1385574
+        },
+        {
+          "seconds": 300,
+          "hz": 60,
+          "baseline_bytes": 18252000,
+          "prototype_bytes": 12708426,
+          "net_saving_bytes": 5543574
+        }
+      ]
+    },
+    {
+      "name": "flashback",
+      "owner": 1,
+      "registrations": [
+        {
+          "before": "flashback-before",
+          "json": 1151,
+          "gzip": 409,
+          "definitions": 3,
+          "instances": 3
+        }
+      ],
+      "rows": [
+        {
+          "sample": "flashback-before",
+          "baseline": {
+            "json": 2626,
+            "gzip": 901
+          },
+          "ten_field_deletion": {
+            "json": 1925,
+            "gzip": 680
+          },
+          "id_only_without_required_overrides": {
+            "json": 1578,
+            "gzip": 599
+          },
+          "id_and_absolute_overrides": {
+            "json": 1578,
+            "gzip": 599
+          },
+          "overrides": [],
+          "hand": [
+            101,
+            100
+          ],
+          "preview": null,
+          "companion": 190
+        },
+        {
+          "sample": "flashback-after",
+          "baseline": {
+            "json": 2758,
+            "gzip": 965
+          },
+          "ten_field_deletion": {
+            "json": 2051,
+            "gzip": 755
+          },
+          "id_only_without_required_overrides": {
+            "json": 1703,
+            "gzip": 665
+          },
+          "id_and_absolute_overrides": {
+            "json": 1868,
+            "gzip": 780
+          },
+          "overrides": [
+            {
+              "id": 101,
+              "cost": 4,
+              "display_name": "闪回·除你武器",
+              "preview_type": "strip",
+              "preview_width": 20,
+              "spell_copier_copyable": true,
+              "effect_kind": "disarm",
+              "effect_level": 18
+            }
+          ],
+          "hand": [
+            101,
+            100
+          ],
+          "preview": null,
+          "companion": 190
+        }
+      ],
+      "avg": {
+        "baseline_gzip": 933,
+        "prototype_gzip": 689.5
+      },
+      "estimates": [
+        {
+          "seconds": 120,
+          "hz": 6,
+          "baseline_bytes": 671760,
+          "prototype_bytes": 496849,
+          "net_saving_bytes": 174911
+        },
+        {
+          "seconds": 120,
+          "hz": 15,
+          "baseline_bytes": 1679400,
+          "prototype_bytes": 1241509,
+          "net_saving_bytes": 437891
+        },
+        {
+          "seconds": 120,
+          "hz": 60,
+          "baseline_bytes": 6717600,
+          "prototype_bytes": 4964809,
+          "net_saving_bytes": 1752791
+        },
+        {
+          "seconds": 300,
+          "hz": 6,
+          "baseline_bytes": 1679400,
+          "prototype_bytes": 1241509,
+          "net_saving_bytes": 437891
+        },
+        {
+          "seconds": 300,
+          "hz": 15,
+          "baseline_bytes": 4198500,
+          "prototype_bytes": 3103159,
+          "net_saving_bytes": 1095341
+        },
+        {
+          "seconds": 300,
+          "hz": 60,
+          "baseline_bytes": 16794000,
+          "prototype_bytes": 12411409,
+          "net_saving_bytes": 4382591
+        }
+      ]
+    },
+    {
+      "name": "player1",
+      "owner": 1,
+      "registrations": [
+        {
+          "before": "idle-player1",
+          "json": 1475,
+          "gzip": 438,
+          "definitions": 3,
+          "instances": 6
+        },
+        {
+          "before": "cast-resource",
+          "json": 177,
+          "gzip": 145,
+          "definitions": 0,
+          "instances": 1
+        }
+      ],
+      "rows": [
+        {
+          "sample": "idle-player1",
+          "baseline": {
+            "json": 3681,
+            "gzip": 941
+          },
+          "ten_field_deletion": {
+            "json": 2286,
+            "gzip": 700
+          },
+          "id_only_without_required_overrides": {
+            "json": 1576,
+            "gzip": 602
+          },
+          "id_and_absolute_overrides": {
+            "json": 1576,
+            "gzip": 602
+          },
+          "overrides": [],
+          "hand": [
+            106,
+            103,
+            101,
+            102
+          ],
+          "preview": 107,
+          "companion": 190
+        },
+        {
+          "sample": "idle-next",
+          "baseline": {
+            "json": 3695,
+            "gzip": 943
+          },
+          "ten_field_deletion": {
+            "json": 2300,
+            "gzip": 702
+          },
+          "id_only_without_required_overrides": {
+            "json": 1590,
+            "gzip": 605
+          },
+          "id_and_absolute_overrides": {
+            "json": 1590,
+            "gzip": 605
+          },
+          "overrides": [],
+          "hand": [
+            106,
+            103,
+            101,
+            102
+          ],
+          "preview": 107,
+          "companion": 190
+        },
+        {
+          "sample": "moving",
+          "baseline": {
+            "json": 3725,
+            "gzip": 963
+          },
+          "ten_field_deletion": {
+            "json": 2330,
+            "gzip": 722
+          },
+          "id_only_without_required_overrides": {
+            "json": 1620,
+            "gzip": 623
+          },
+          "id_and_absolute_overrides": {
+            "json": 1620,
+            "gzip": 623
+          },
+          "overrides": [],
+          "hand": [
+            106,
+            103,
+            101,
+            102
+          ],
+          "preview": 107,
+          "companion": 190
+        },
+        {
+          "sample": "cast-resource",
+          "baseline": {
+            "json": 3717,
+            "gzip": 952
+          },
+          "ten_field_deletion": {
+            "json": 2322,
+            "gzip": 704
+          },
+          "id_only_without_required_overrides": {
+            "json": 1607,
+            "gzip": 618
+          },
+          "id_and_absolute_overrides": {
+            "json": 1607,
+            "gzip": 618
+          },
+          "overrides": [],
+          "hand": [
+            107,
+            103,
+            101,
+            102
+          ],
+          "preview": 104,
+          "companion": 190
+        },
+        {
+          "sample": "projectile",
+          "baseline": {
+            "json": 3781,
+            "gzip": 976
+          },
+          "ten_field_deletion": {
+            "json": 2386,
+            "gzip": 733
+          },
+          "id_only_without_required_overrides": {
+            "json": 1674,
+            "gzip": 641
+          },
+          "id_and_absolute_overrides": {
+            "json": 1674,
+            "gzip": 641
+          },
+          "overrides": [],
+          "hand": [
+            107,
+            103,
+            101,
+            102
+          ],
+          "preview": 104,
+          "companion": 190
+        }
+      ],
+      "avg": {
+        "baseline_gzip": 955,
+        "prototype_gzip": 617.8
+      },
+      "estimates": [
+        {
+          "seconds": 120,
+          "hz": 6,
+          "baseline_bytes": 687600,
+          "prototype_bytes": 445399,
+          "net_saving_bytes": 242201
+        },
+        {
+          "seconds": 120,
+          "hz": 15,
+          "baseline_bytes": 1719000,
+          "prototype_bytes": 1112623,
+          "net_saving_bytes": 606377
+        },
+        {
+          "seconds": 120,
+          "hz": 60,
+          "baseline_bytes": 6876000,
+          "prototype_bytes": 4448743,
+          "net_saving_bytes": 2427257
+        },
+        {
+          "seconds": 300,
+          "hz": 6,
+          "baseline_bytes": 1719000,
+          "prototype_bytes": 1112623,
+          "net_saving_bytes": 606377
+        },
+        {
+          "seconds": 300,
+          "hz": 15,
+          "baseline_bytes": 4297500,
+          "prototype_bytes": 2780683,
+          "net_saving_bytes": 1516817
+        },
+        {
+          "seconds": 300,
+          "hz": 60,
+          "baseline_bytes": 17190000,
+          "prototype_bytes": 11120983,
+          "net_saving_bytes": 6069017
+        }
+      ]
+    },
+    {
+      "name": "player2",
+      "owner": 2,
+      "registrations": [
+        {
+          "before": "idle-player2",
+          "json": 1475,
+          "gzip": 435,
+          "definitions": 3,
+          "instances": 6
+        },
+        {
+          "before": "damage-heal",
+          "json": 177,
+          "gzip": 145,
+          "definitions": 0,
+          "instances": 1
+        }
+      ],
+      "rows": [
+        {
+          "sample": "idle-player2",
+          "baseline": {
+            "json": 3681,
+            "gzip": 937
+          },
+          "ten_field_deletion": {
+            "json": 2286,
+            "gzip": 697
+          },
+          "id_only_without_required_overrides": {
+            "json": 1576,
+            "gzip": 601
+          },
+          "id_and_absolute_overrides": {
+            "json": 1576,
+            "gzip": 601
+          },
+          "overrides": [],
+          "hand": [
+            200,
+            203,
+            205,
+            207
+          ],
+          "preview": 204,
+          "companion": 290
+        },
+        {
+          "sample": "damage",
+          "baseline": {
+            "json": 4061,
+            "gzip": 1049
+          },
+          "ten_field_deletion": {
+            "json": 2666,
+            "gzip": 813
+          },
+          "id_only_without_required_overrides": {
+            "json": 1956,
+            "gzip": 721
+          },
+          "id_and_absolute_overrides": {
+            "json": 1956,
+            "gzip": 721
+          },
+          "overrides": [],
+          "hand": [
+            200,
+            203,
+            205,
+            207
+          ],
+          "preview": 204,
+          "companion": 290
+        },
+        {
+          "sample": "damage-heal",
+          "baseline": {
+            "json": 4309,
+            "gzip": 1077
+          },
+          "ten_field_deletion": {
+            "json": 2911,
+            "gzip": 844
+          },
+          "id_only_without_required_overrides": {
+            "json": 2200,
+            "gzip": 755
+          },
+          "id_and_absolute_overrides": {
+            "json": 2200,
+            "gzip": 755
+          },
+          "overrides": [],
+          "hand": [
+            200,
+            204,
+            205,
+            207
+          ],
+          "preview": 202,
+          "companion": 290
+        }
+      ],
+      "avg": {
+        "baseline_gzip": 1021,
+        "prototype_gzip": 692.3333333333334
+      },
+      "estimates": [
+        {
+          "seconds": 120,
+          "hz": 6,
+          "baseline_bytes": 735120,
+          "prototype_bytes": 499060,
+          "net_saving_bytes": 236060
+        },
+        {
+          "seconds": 120,
+          "hz": 15,
+          "baseline_bytes": 1837800,
+          "prototype_bytes": 1246780,
+          "net_saving_bytes": 591020
+        },
+        {
+          "seconds": 120,
+          "hz": 60,
+          "baseline_bytes": 7351200,
+          "prototype_bytes": 4985380,
+          "net_saving_bytes": 2365820
+        },
+        {
+          "seconds": 300,
+          "hz": 6,
+          "baseline_bytes": 1837800,
+          "prototype_bytes": 1246780,
+          "net_saving_bytes": 591020
+        },
+        {
+          "seconds": 300,
+          "hz": 15,
+          "baseline_bytes": 4594500,
+          "prototype_bytes": 3116080,
+          "net_saving_bytes": 1478420
+        },
+        {
+          "seconds": 300,
+          "hz": 60,
+          "baseline_bytes": 18378000,
+          "prototype_bytes": 12462580,
+          "net_saving_bytes": 5915420
+        }
+      ]
+    },
+    {
+      "name": "birds",
+      "owner": 1,
+      "registrations": [
+        {
+          "before": "multiple-projectiles",
+          "json": 1207,
+          "gzip": 360,
+          "definitions": 2,
+          "instances": 6
+        }
+      ],
+      "rows": [
+        {
+          "sample": "multiple-projectiles",
+          "baseline": {
+            "json": 4258,
+            "gzip": 1093
+          },
+          "ten_field_deletion": {
+            "json": 2864,
+            "gzip": 901
+          },
+          "id_only_without_required_overrides": {
+            "json": 2166,
+            "gzip": 820
+          },
+          "id_and_absolute_overrides": {
+            "json": 2166,
+            "gzip": 820
+          },
+          "overrides": [],
+          "hand": [
+            107,
+            103,
+            101,
+            102
+          ],
+          "preview": 104,
+          "companion": 190
+        }
+      ],
+      "avg": {
+        "baseline_gzip": 1093,
+        "prototype_gzip": 820
+      },
+      "estimates": [
+        {
+          "seconds": 120,
+          "hz": 6,
+          "baseline_bytes": 786960,
+          "prototype_bytes": 590760,
+          "net_saving_bytes": 196200
+        },
+        {
+          "seconds": 120,
+          "hz": 15,
+          "baseline_bytes": 1967400,
+          "prototype_bytes": 1476360,
+          "net_saving_bytes": 491040
+        },
+        {
+          "seconds": 120,
+          "hz": 60,
+          "baseline_bytes": 7869600,
+          "prototype_bytes": 5904360,
+          "net_saving_bytes": 1965240
+        },
+        {
+          "seconds": 300,
+          "hz": 6,
+          "baseline_bytes": 1967400,
+          "prototype_bytes": 1476360,
+          "net_saving_bytes": 491040
+        },
+        {
+          "seconds": 300,
+          "hz": 15,
+          "baseline_bytes": 4918500,
+          "prototype_bytes": 3690360,
+          "net_saving_bytes": 1228140
+        },
+        {
+          "seconds": 300,
+          "hz": 60,
+          "baseline_bytes": 19674000,
+          "prototype_bytes": 14760360,
+          "net_saving_bytes": 4913640
+        }
+      ]
+    },
+    {
+      "name": "final1",
+      "owner": 1,
+      "registrations": [
+        {
+          "before": "final-player1",
+          "json": 2214,
+          "gzip": 515,
+          "definitions": 6,
+          "instances": 6
+        }
+      ],
+      "rows": [
+        {
+          "sample": "final-player1",
+          "baseline": {
+            "json": 3937,
+            "gzip": 1084
+          },
+          "ten_field_deletion": {
+            "json": 2543,
+            "gzip": 793
+          },
+          "id_only_without_required_overrides": {
+            "json": 1834,
+            "gzip": 681
+          },
+          "id_and_absolute_overrides": {
+            "json": 1834,
+            "gzip": 681
+          },
+          "overrides": [],
+          "hand": [
+            106,
+            103,
+            101,
+            102
+          ],
+          "preview": 107,
+          "companion": 190
+        }
+      ],
+      "avg": {
+        "baseline_gzip": 1084,
+        "prototype_gzip": 681
+      },
+      "estimates": [
+        {
+          "seconds": 120,
+          "hz": 6,
+          "baseline_bytes": 780480,
+          "prototype_bytes": 490835,
+          "net_saving_bytes": 289645
+        },
+        {
+          "seconds": 120,
+          "hz": 15,
+          "baseline_bytes": 1951200,
+          "prototype_bytes": 1226315,
+          "net_saving_bytes": 724885
+        },
+        {
+          "seconds": 120,
+          "hz": 60,
+          "baseline_bytes": 7804800,
+          "prototype_bytes": 4903715,
+          "net_saving_bytes": 2901085
+        },
+        {
+          "seconds": 300,
+          "hz": 6,
+          "baseline_bytes": 1951200,
+          "prototype_bytes": 1226315,
+          "net_saving_bytes": 724885
+        },
+        {
+          "seconds": 300,
+          "hz": 15,
+          "baseline_bytes": 4878000,
+          "prototype_bytes": 3065015,
+          "net_saving_bytes": 1812985
+        },
+        {
+          "seconds": 300,
+          "hz": 60,
+          "baseline_bytes": 19512000,
+          "prototype_bytes": 12258515,
+          "net_saving_bytes": 7253485
+        }
+      ]
+    },
+    {
+      "name": "final2",
+      "owner": 2,
+      "registrations": [
+        {
+          "before": "final-player2",
+          "json": 2191,
+          "gzip": 527,
+          "definitions": 6,
+          "instances": 6
+        }
+      ],
+      "rows": [
+        {
+          "sample": "final-player2",
+          "baseline": {
+            "json": 3921,
+            "gzip": 1089
+          },
+          "ten_field_deletion": {
+            "json": 2534,
+            "gzip": 790
+          },
+          "id_only_without_required_overrides": {
+            "json": 1833,
+            "gzip": 682
+          },
+          "id_and_absolute_overrides": {
+            "json": 1833,
+            "gzip": 682
+          },
+          "overrides": [],
+          "hand": [
+            200,
+            203,
+            205,
+            207
+          ],
+          "preview": 204,
+          "companion": 290
+        }
+      ],
+      "avg": {
+        "baseline_gzip": 1089,
+        "prototype_gzip": 682
+      },
+      "estimates": [
+        {
+          "seconds": 120,
+          "hz": 6,
+          "baseline_bytes": 784080,
+          "prototype_bytes": 491567,
+          "net_saving_bytes": 292513
+        },
+        {
+          "seconds": 120,
+          "hz": 15,
+          "baseline_bytes": 1960200,
+          "prototype_bytes": 1228127,
+          "net_saving_bytes": 732073
+        },
+        {
+          "seconds": 120,
+          "hz": 60,
+          "baseline_bytes": 7840800,
+          "prototype_bytes": 4910927,
+          "net_saving_bytes": 2929873
+        },
+        {
+          "seconds": 300,
+          "hz": 6,
+          "baseline_bytes": 1960200,
+          "prototype_bytes": 1228127,
+          "net_saving_bytes": 732073
+        },
+        {
+          "seconds": 300,
+          "hz": 15,
+          "baseline_bytes": 4900500,
+          "prototype_bytes": 3069527,
+          "net_saving_bytes": 1830973
+        },
+        {
+          "seconds": 300,
+          "hz": 60,
+          "baseline_bytes": 19602000,
+          "prototype_bytes": 12276527,
+          "net_saving_bytes": 7325473
+        }
+      ]
+    }
+  ]
+}

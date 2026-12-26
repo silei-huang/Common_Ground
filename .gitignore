@@ -1,0 +1,76 @@
+# OS and editor files
+.DS_Store
+.vscode/
+.idea/
+
+# Rust
+target/
+
+# Node.js
+node_modules/
+dist/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# Local development logs
+*.log
+
+# Local authorization materials and runtime sockets
+*.key
+*.pk8
+*.pem
+*.p8
+*.der
+*.p12
+*.pfx
+.env
+.env.*
+*.secret
+server-ledger.json
+controller-state.json
+*.sock
+*.sock.lock
+server-ledger.json.lock
+controller-state.json.lock
+
+# Local runtime data and historical captures containing transient tokens
+/.common-ground*/
+/server/ledger.json
+/server/start.json
+/controller/state.json
+/controller/start.json
+/controller/config.json
+/controller/online-pending/
+/authorization-*.json
+/CommonGround_UI_CLI_Finish_Goal/references/04_current_terminal_before.png
+/docs/card-dictionary-study/book-after.json
+/docs/card-dictionary-study/book-before.json
+/docs/card-dictionary-study/book-enemy-before.json
+/docs/card-dictionary-study/book-gift.json
+/docs/card-dictionary-study/flashback-after.json
+/docs/card-dictionary-study/flashback-before.json
+/docs/card-dictionary-study/renew-after.json
+/docs/card-dictionary-study/renew-before.json
+/docs/card-dictionary-study/steal-after.json
+/docs/card-dictionary-study/steal-before.json
+/docs/m51-card-wire-samples/compact-burst.json
+/docs/m51-card-wire-samples/compact-idle.json
+/docs/m51-card-wire-samples/legacy-burst.json
+/docs/m51-card-wire-samples/legacy-idle.json
+/docs/network-packet-audit-samples/cast-resource.json*
+/docs/network-packet-audit-samples/damage-heal.json*
+/docs/network-packet-audit-samples/damage.json*
+/docs/network-packet-audit-samples/final-player1.json*
+/docs/network-packet-audit-samples/final-player2.json*
+/docs/network-packet-audit-samples/idle-next.json*
+/docs/network-packet-audit-samples/idle-player1.json*
+/docs/network-packet-audit-samples/idle-player2.json*
+/docs/network-packet-audit-samples/moving.json*
+/docs/network-packet-audit-samples/multiple-projectiles.json*
+/docs/network-packet-audit-samples/projectile.json*
+/artifacts/

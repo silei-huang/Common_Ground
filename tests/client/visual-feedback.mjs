@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict';
+import {VisualEffects} from '../../client/src/visual-effects.ts';
+import {ProjectileFeedback} from '../../client/src/projectile-feedback.ts';
+import {computeLayout} from '../../client/src/layout.ts';import {CALIBRATION} from '../../client/src/projection.ts';import {readFile} from 'node:fs/promises';
+const cfg=JSON.parse(await readFile('client/public/layout.json','utf8')),p=computeLayout(844,390,'mobile',cfg,{width:200,height:160},CALIBRATION).projection;
+const calls=[],ctx=new Proxy({},{get:(o,k)=>k in o?o[k]:(...a)=>calls.push([k,...a]),set:(o,k,v)=>(o[k]=v,true)});
+const event=(id,tick)=>({id,tick,kind:'damage',amount:43,origin:{x:50,y:80},direction:{x:0,y:0},width:0});
+const fx=new VisualEffects();fx.accept([event(1,600)],0,600);fx.draw(ctx,p,1,100);assert.equal(calls.filter(x=>x[0]==='fillText').length,1);
+fx.accept([event(2,601)],100,601);calls.length=0;fx.draw(ctx,p,1,2000);assert.equal(calls.filter(x=>x[0]==='fillText').length,0);
+fx.accept([event(2,601),event(3,610)],5000,900);calls.length=0;fx.draw(ctx,p,1,5000);assert.equal(calls.filter(x=>x[0]==='fillText').length,0);
+fx.accept([event(4,900)],5000,900);fx.draw(ctx,p,1,5000);assert.equal(calls.filter(x=>x[0]==='fillText').length,1);
+fx.accept([event(4,900)],5010,900);calls.length=0;fx.draw(ctx,p,1,6100);assert.equal(calls.filter(x=>x[0]==='fillText').length,0);
+const fresh=new VisualEffects();fresh.accept([event(5,600)],0,630);calls.length=0;fresh.draw(ctx,p,1,400);assert.equal(calls.filter(x=>x[0]==='fillText').length,1);calls.length=0;fresh.draw(ctx,p,1,501);assert.equal(calls.filter(x=>x[0]==='fillText').length,0);
+const slept=new VisualEffects();slept.accept([event(8,600)],0,600,1000);slept.accept([event(9,601)],10,601,11000);calls.length=0;slept.draw(ctx,p,1,10);assert.equal(calls.filter(x=>x[0]==='fillText').length,0);
+const impact=new VisualEffects();impact.accept([{...event(10,200),kind:'cat_impact',width:30,amount:1}],0,200);calls.length=0;impact.draw(ctx,p,1,201);assert.equal(calls.filter(x=>x[0]==='lineTo').length,0);impact.accept([{...event(11,201),kind:'cat_impact',width:30,amount:1}],220,214);calls.length=0;impact.draw(ctx,p,1,220);assert.equal(calls.filter(x=>x[0]==='lineTo').length,0);
+const shots=new ProjectileFeedback(),shot={id:1,position:{x:0,y:0},team:'a',visual:'projectile'};shots.observe([shot],0);assert.equal(shots.take([],251).length,0);shots.observe([{...shot,id:2}],300);assert.equal(shots.take([],350).length,1);
+console.log('PASS tick-aged visual events, background expiry, reconnect deduplication, fresh events and projectile backlog');
