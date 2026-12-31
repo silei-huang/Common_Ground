@@ -18,7 +18,7 @@ Common Ground 目前处于 0.2.0 Alpha。以下按研发成果和发展方向组
 - 跨平台组件生命周期管理与本地管理接口安全加固。
 - 独立运行发行包、运行时依赖锁定及发行完整性检查。
 - 统一测试注册表及原生平台测试入口。
-- macOS 与 Windows 普通功能回归及源码一致性验收。
+- macOS 与 Windows 普通功能回归及源码一致性检查；Windows 仍有未通过的自动化测试。
 
 ## 近期方向
 
@@ -30,4 +30,4 @@ Common Ground 目前处于 0.2.0 Alpha。以下按研发成果和发展方向组
 
 ## 当前限制
 
-macOS 与 Windows 原生已完成普通功能回归，Ubuntu 已有构建及管理回归记录；Windows 独立低权限用户安全测试及 WSL2 尚待验收；长期运行、跨境网络及独立分机覆盖仍有限。断线恢复不是持久存档。完整机制精度及组合交互尚未全面人工验收。测试边界见[测试说明](development/testing.md)。
+macOS 与 Windows 已开展原生功能回归，Ubuntu 已有构建及管理回归记录；Windows `browser.self.authorization.code-server` 尚未通过，完整发行验收不能宣称全绿。Windows 独立低权限用户安全测试须以对应发行报告为准，WSL2 尚未验收；长期运行、跨境网络及独立分机覆盖仍有限。断线恢复不是持久存档。完整机制精度及组合交互尚未全面人工验收。测试边界见[测试说明](development/testing.md)。

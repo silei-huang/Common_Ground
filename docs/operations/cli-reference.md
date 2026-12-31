@@ -2,7 +2,7 @@
 
 `./cg` 是联合管理主入口。首次安装及普通开服见[从零开始开服](../guides/hosting.md)。以下为常用命令，完整参数以各入口的 `--help` 为准（首次 setup 前部分入口需要先准备环境）。
 
-Windows PowerShell 使用对应的 `.cmd` 入口，例如 `.\cg.cmd status`、`.\play.cmd`。
+Windows PowerShell 使用对应的 `.cmd` 入口：`.\cg.cmd`、`.\play.cmd`、`.\cg-public.cmd`、`.\cg-server.cmd`、`.\cg-controller.cmd`、`.\cg-web.cmd`。CMD 可省略 `.\`；参数及交互终端内部命令不变。
 
 ## 联合管理
 
@@ -33,4 +33,4 @@ Windows PowerShell 使用对应的 `.cmd` 入口，例如 `.\cg.cmd status`、`.
 
 ## 日志
 
-标准终端输入 `help` 查看交互命令，Ctrl+C 停止服务。需要详细联合日志时使用 `CG_VERBOSE=1 ./cg start`，在终端输入 `logs`。
+标准终端输入 `help` 查看交互命令，Ctrl+C 停止服务。需要详细联合日志时使用 `CG_VERBOSE=1 ./cg start`，在终端输入 `logs`。Windows PowerShell 先执行 `$env:CG_VERBOSE = '1'`，再执行 `.\cg.cmd start`；停止后可执行 `Remove-Item Env:CG_VERBOSE`。

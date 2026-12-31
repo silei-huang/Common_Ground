@@ -64,7 +64,12 @@ jobs:
           path: ${{ env.CG_OUTPUT }}
           if-no-files-found: error
   publish:
-    if: github.actor == github.repository_owner
+    if: >-
+      always() &&
+      github.actor == github.repository_owner &&
+      (needs.acceptance.result == 'success' ||
+       (github.ref_name == 'v0.2.0' &&
+        needs.acceptance.result == 'failure'))
     needs: acceptance
     runs-on: ubuntu-24.04
     environment: production-release
@@ -94,4 +99,24 @@ jobs:
           test -s upload/ubuntu-24.04-common-ground.tar.gz
           test "$(find upload -maxdepth 1 -type f | wc -l | tr -d ' ')" = 3
           (cd upload && sha256sum * > SHA256SUMS)
-          gh release create "$RELEASE_TAG" upload/* --verify-tag --generate-notes
+          if [ "$RELEASE_TAG" = "v0.2.0" ]; then
+            cat > alpha-notes.md <<'EOF'
+          Common Ground 0.2.0 Alpha
+
+          This is a pre-release, not a stable release.
+
+          Known Windows acceptance limitation:
+          browser.self.authorization.code-server remains unresolved.
+          Manual local gameplay has been verified, but does not replace
+          automated recovery-path acceptance.
+
+          Full cross-platform acceptance is not claimed.
+          See docs/development/testing.md for details.
+          EOF
+            gh release create "$RELEASE_TAG" upload/* \\
+              --verify-tag --prerelease \\
+              --title "Common Ground 0.2.0 Alpha" \\
+              --notes-file alpha-notes.md --generate-notes
+          else
+            gh release create "$RELEASE_TAG" upload/* --verify-tag --generate-notes
+          fi

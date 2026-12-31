@@ -14,6 +14,12 @@
 
 独立发行包无需另行安装 Python、Node.js 或 Rust；公网开服仍需自行安装 cloudflared。运行数据和身份应保存在发行包目录之外。更新前停止服务并备份数据，下载新版发行包到新目录，不使用源码 `update` 命令。已有配置不应强制覆盖；遇到不兼容提示时保留原数据并按新版本说明处理。更多操作见[开服指南](../guides/hosting.md)及[命令参考](cli-reference.md)。
 
+## 0.2.0 Alpha 发行限制
+
+Windows 已知未通过的自动化测试及手动验证边界见[测试说明](../development/testing.md#020-alpha-已知测试限制)。本版本不是稳定版。下载资产以 Releases 实际发布内容为准。
+
+自动发行 workflow 默认要求全部平台 acceptance 成功。仅 v0.2.0 获准在验收失败时尝试发行 Alpha，仍须满足发行资产完整性及 SHA-256 校验要求，并标记为 Pre-release。若负责人决定在已知失败下发行 Alpha，必须单独明确授权、核对实际发行包及校验值，并披露未通过项目；不得将失败、跳过或未运行记为通过，也不得据此降低稳定版验收标准。
+
 ## Maintainer build and acceptance
 
 Use the same committed source tree on each target. Build tools: Python 3.11,
@@ -58,7 +64,7 @@ Keep mutable data outside the extracted package. See deployment.md and
 cli-reference.md for command contracts. Review collected third-party notices
 before public redistribution; automated collection is not legal clearance.
 
-Release gate: clean source commit, matching runtime target, archive checksum,
+Full acceptance / stable release gate: clean source commit, matching runtime target, archive checksum,
 actual archive deployment, full registry with no FAIL/BLOCKED/NOT RUN acceptance
 checks, independent Windows low-user result, native platform reports, and review
 of skipped/manual checks. ARM64 VM x64 emulation is supplemental evidence only.

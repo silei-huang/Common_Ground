@@ -18,7 +18,7 @@ Common Ground 0.2.0 Alpha 计划提供以下平台的独立运行发行包：
 [SHA-256 校验文件](https://github.com/silei-huang/Common_Ground/releases/download/v0.2.0/SHA256SUMS) ·
 [全部发行版本](https://github.com/silei-huang/Common_Ground/releases)
 
-下载文件将在发行验收通过并正式发布后可用。
+下载文件以 Releases 中实际发布的资产为准。0.2.0 为 Alpha，不是稳定版；已知 Windows 验收限制见下文。
 
 将发行包解压到新目录。独立发行包包含应用运行环境，无需另行安装 Python、Node.js 或 Rust。
 
@@ -38,9 +38,9 @@ Common Ground 0.2.0 Alpha 计划提供以下平台的独立运行发行包：
 
 Windows PowerShell 中对应命令为 `.\cg.cmd setup` 和 `.\cg.cmd start --local`。独立发行包的 setup 仅初始化配置；源码安装还需要准备依赖及构建。
 
-如果希望邀请其他设备上的朋友，安装 cloudflared 后使用 `./play` 简易公网开服入口。`./cg-public` 提供详细公网管理；`./cg-server`、`./cg-controller`、`./cg-web` 用于独立组件管理。完整命令见[管理命令参考](docs/operations/cli-reference.md)。
+如果希望邀请其他设备上的朋友，安装 cloudflared 后使用 `./play`（Windows：`.\play.cmd`）简易公网开服入口。`./cg-public` 提供详细公网管理；`./cg-server`、`./cg-controller`、`./cg-web` 用于独立组件管理。完整命令见[管理命令参考](docs/operations/cli-reference.md)。
 
-项目已完成 macOS 与 Windows 原生源码回归，并具有 Ubuntu 构建及管理测试记录。各平台正式发行包须通过独立发行验收；WSL2 尚未验收。请使用相同发行版本。
+Windows 已实际验证本机安装、启动、授权、正常对战及返回主界面，但 Windows 自动化测试 `browser.self.authorization.code-server` 尚未通过，涉及首次战斗连接失败后的恢复及输入就绪检查。根因尚未确认。0.2.0 不宣称完整跨平台验收通过。WSL2 尚未验收。请使用相同发行版本。详见[测试状态](docs/development/testing.md#020-alpha-已知测试限制)。
 
 ## 开发测试
 

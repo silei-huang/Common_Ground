@@ -2,13 +2,44 @@
 
 普通开服先阅读[从零开始开服](../guides/hosting.md)，仅参战请阅读[玩家参战指南](../guides/playing.md)。本文面向部署者，涵盖联合管理、独立组件和网络边界。项目尚处实验阶段，不保证生产环境适用性。
 
+## Windows 原生操作
+
+Windows 使用 PowerShell，在项目根目录执行以下命令；CMD 中可省略 `.\` 前缀。本文其余 Unix 示例中的入口均有对应 `.cmd` 文件：
+
+| Unix | Windows PowerShell |
+|---|---|
+| `./cg` | `.\cg.cmd` |
+| `./play` | `.\play.cmd` |
+| `./cg-public` | `.\cg-public.cmd` |
+| `./cg-server` | `.\cg-server.cmd` |
+| `./cg-controller` | `.\cg-controller.cmd` |
+| `./cg-web` | `.\cg-web.cmd` |
+
+Windows 默认数据目录为用户主目录下的 `.common-ground`（PowerShell：`$HOME\.common-ground`）。含空格的路径用引号包住。无需执行 `chmod`、Homebrew 或 apt-get 命令。
+
+源码安装请先安装 Python 3.11、Rust/Cargo（MSVC 工具链及 Visual Studio C++ Build Tools）、Node.js 22/npm，并确认 `py -3 --version` 或 `python --version`、`cargo --version`、`node --version` 和 `npm --version` 可用。独立发行包无需这些开发工具。公网开服可按 Cloudflare 官方说明安装 cloudflared，确认 `cloudflared --version` 可用后执行 `.\play.cmd`；也可通过 `--cloudflared` 指定实际程序路径。
+
+常用排查：
+
+```powershell
+.\cg.cmd status
+.\cg.cmd inspect
+.\cg.cmd version
+$env:CG_VERBOSE = '1'
+.\cg.cmd start
+# 停止后清除本次环境变量
+Remove-Item Env:CG_VERBOSE
+```
+
+自定义公网入口示例中的域名仍须替换，Windows 将 `./cg` 改为 `.\cg.cmd`，其余参数不变。独立控制端的 `--server-link` 使用实际 Windows 文件路径。
+
 ## 首次安装遇到问题
 
 独立发行包无需安装开发工具，使用方法见[发行指南](distribution.md)。以下工具要求仅适用于源码安装。
 
 源码首次安装需要 Python（含 venv/pip）、Rust/Cargo、C 编译器和 Node.js/npm。当前 CI 使用 Python 3.11 和 Node.js 22。先确认 `python3 --version` 可运行；macOS 可使用 [Python 官方安装包](https://www.python.org/downloads/macos/)，Ubuntu 可执行 `sudo apt-get update` 和 `sudo apt-get install python3 python3-venv python3-pip`。输入系统密码时终端通常不会显示字符。
 
-源码安装的 `./cg setup` 会检查必需工具并按提示安装；自动安装依赖已有 Homebrew 或 apt-get。macOS 缺少 Homebrew 时参考 [Homebrew 安装说明](https://brew.sh/)，C 编译器可通过 `xcode-select --install` 安装。拒绝必需工具会停止安装。Git 和 cloudflared 为可选工具，不应仅凭 setup 成功判断它们已经安装。
+macOS/Linux 源码安装的 `./cg setup` 会检查必需工具并按提示安装；自动安装依赖已有 Homebrew 或 apt-get。Windows 请先按上节准备工具，再执行 `.\cg.cmd setup`。macOS 缺少 Homebrew 时参考 [Homebrew 安装说明](https://brew.sh/)，C 编译器可通过 `xcode-select --install` 安装。拒绝必需工具会停止安装。Git 和 cloudflared 为可选工具，不应仅凭 setup 成功判断它们已经安装。
 
 ZIP 解压后若提示 Permission denied，在项目目录执行 `chmod +x cg cg-public play cg-server cg-controller cg-web`，再重试。
 

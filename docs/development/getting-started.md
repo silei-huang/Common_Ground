@@ -4,11 +4,18 @@
 
 ## 环境和构建
 
-需要 Rust/Cargo、Python 3、C 编译器、Node.js 和 npm。具体 Python 依赖由 `controller/requirements.txt` 指定，客户端锁文件位于 `client/package-lock.json`；测试工具的版本及可选浏览器依赖见[测试说明](testing.md)。以下是 Unix shell 示例。Windows 原生源码回归已完成，Windows 用户应使用对应的原生命令入口：
+需要 Rust/Cargo、Python 3、C 编译器、Node.js 和 npm。具体 Python 依赖由 `controller/requirements.txt` 指定，客户端锁文件位于 `client/package-lock.json`；测试工具的版本及可选浏览器依赖见[测试说明](testing.md)。以下是 Unix shell 示例。Windows 用户应使用对应的原生命令入口；已知测试限制见[测试说明](testing.md)：
 
 ```sh
 DATA_DIR="$HOME/common-ground-development"
 ./cg setup --data-dir "$DATA_DIR"
+```
+
+Windows PowerShell：
+
+```powershell
+$DATA_DIR = "$HOME\common-ground-development"
+.\cg.cmd setup --data-dir "$DATA_DIR"
 ```
 
 `setup` 准备 Python 虚拟环境和组件构建；`cg` 脚本使用该环境，网页联合服务使用客户端生产构建。独立测试数据和凭据不需要项目负责人的真实密钥。
@@ -21,12 +28,26 @@ DATA_DIR="$HOME/common-ground-development"
 ./cg start --local --data-dir "$DATA_DIR"
 ```
 
+Windows PowerShell：
+
+```powershell
+.\cg.cmd start --local --data-dir "$DATA_DIR"
+```
+
 启动后观察输出确认各组件就绪及网页客户端访问地址，在浏览器进入页面，按界面提示完成本地授权及房间操作。联合终端中的 `help` 列出管理命令；审批、撤销等操作必须由持有本地管理权限的人完成。启动进程保持运行；另开终端后，先进入同一项目目录，并重新设置相同的 `DATA_DIR`（shell 变量不会自动传到另一个终端），再执行：
 
 ```sh
 DATA_DIR="$HOME/common-ground-development"
 ./cg status --data-dir "$DATA_DIR"
 ./cg stop --data-dir "$DATA_DIR"
+```
+
+Windows PowerShell：
+
+```powershell
+$DATA_DIR = "$HOME\common-ground-development"
+.\cg.cmd status --data-dir "$DATA_DIR"
+.\cg.cmd stop --data-dir "$DATA_DIR"
 ```
 
 端口或地址冲突时，完成环境准备后，`./cg --help` 列出管理入口的端口选项；管理端口也是独立监听入口。不要通过删除现有账本或重建身份来排除普通端口故障。已有有效数据需要保留，`setup` 对已存在目录有保护检查，不是覆盖迁移工具。公网地址和管理入口的隔离参见[部署说明](../operations/deployment.md)；不要把本地测试配置视为公网安全配置。
@@ -41,4 +62,4 @@ DATA_DIR="$HOME/common-ground-development"
 
 测试入口、隔离注意事项与可选浏览器工具见[测试说明](testing.md)。模拟浏览器或模拟手机尺寸不代表真实设备验收。
 
-标准联合启动器查找 `server/target/debug/common-ground-server`；构建时使用默认 Cargo target 目录和 debug profile。Unix Socket 路径受系统长度限制，macOS 上数据目录过深时应使用较短的私有目录。
+标准联合启动器查找 `server/target/debug/common-ground-server`（Windows 为 `common-ground-server.exe`）；构建时使用默认 Cargo target 目录和 debug profile。Unix Socket 路径受系统长度限制，macOS 上数据目录过深时应使用较短的私有目录。
