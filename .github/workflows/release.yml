@@ -47,16 +47,21 @@ jobs:
         run: node "${{ runner.temp }}/cg-browser/node_modules/playwright-core/cli.js" install --with-deps chromium
       - if: runner.os != 'Linux'
         run: node "${{ runner.temp }}/cg-browser/node_modules/playwright-core/cli.js" install chromium
+      - name: Select release output directory
+        shell: bash
+        run: |
+          python -c "from pathlib import Path; print('CG_OUTPUT='+str(Path.home()/'cg-release'))" >> "$GITHUB_ENV"
       - name: Build and test release candidate
+        shell: bash
         run: >-
-          python distribution/accept.py --output artifacts/release
+          python distribution/accept.py --output "$CG_OUTPUT"
           --linux-filename cpython-3.11.15+20260623-x86_64-unknown-linux-gnu-pgo+lto-full.tar.zst
           --linux-sha256 ca7dadd778176c1aac3d37f3444adcb7bb2aa5c2e8e282f856727811b0207cdf --full
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: release-candidate-${{ matrix.os }}
-          path: artifacts/release/
+          path: ${{ env.CG_OUTPUT }}
           if-no-files-found: error
   publish:
     if: github.actor == github.repository_owner

@@ -43,7 +43,28 @@ try {
  for(let i=0;i<2;i++){await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y,id:1}]});await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await delay(80);}
  if(zero){await delay(350);assert.equal(await page.evaluate(()=>window.__m68Sent.filter(m=>m.type==='auto_cast_card').length),0);assert(await page.evaluate(id=>window.__m68Frames.at(-1).private.hand.some(c=>c.id===id),before.card.id));console.log('PASS insufficient mana double tap sends no cast and retains hand');}
  else {
- await page.waitForFunction(id=>window.__m68Sent.some(m=>m.type==='auto_cast_card'&&m.card_id===id),before.card.id,{timeout:5000});
+ try{
+    await page.waitForFunction(
+        id=>window.__m68Sent.some(
+            m=>m.type==='auto_cast_card'&&m.card_id===id
+        ),
+        before.card.id,{timeout:5000}
+    );
+}catch(error){
+    console.error('double-click diagnostic',JSON.stringify(
+        await page.evaluate(()=>({
+            sent:window.__m68Sent.slice(-20),
+            hand:window.__m68Frames.at(-1)?.private?.hand,
+            viewport:[innerWidth,innerHeight],
+            canvas:[...document.querySelectorAll('canvas')].map(c=>({
+                x:c.getBoundingClientRect().x,
+                y:c.getBoundingClientRect().y,
+                w:c.clientWidth,h:c.clientHeight
+            }))
+        }))
+    ),JSON.stringify({before,x,y}));
+    throw error;
+}
  await page.waitForFunction(id=>window.__m68Frames.some(f=>f.private.hand.every(c=>c.id!==id)),before.card.id,{timeout:5000});
  const requests=await page.evaluate(id=>window.__m68Sent.filter(m=>m.type==='auto_cast_card'&&m.card_id===id).length,before.card.id);
  assert.equal(requests,1);console.log(`PASS mobile touch double tap sent once and server rotated ${before.card.kind}`);

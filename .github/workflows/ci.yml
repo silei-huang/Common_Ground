@@ -39,14 +39,19 @@ jobs:
         run: node "${{ runner.temp }}/cg-browser/node_modules/playwright-core/cli.js" install --with-deps chromium
       - if: runner.os != 'Linux'
         run: node "${{ runner.temp }}/cg-browser/node_modules/playwright-core/cli.js" install chromium
+      - name: Select private report directory
+        shell: bash
+        run: |
+          python -c "from pathlib import Path; from platform_support.secure_files import ensure_private_tree; p=Path.home()/'cg-ci-reports'; ensure_private_tree(p); print('CG_REPORT_ROOT='+str(p))" >> "$GITHUB_ENV"
       - name: Run common registered checks
-        run: python tests/run.py --group ci-main --group ci-platform --group browser --jobs 4
+        shell: bash
+        run: python tests/run.py --group ci-main --group ci-platform --group browser --jobs 4 --report-root "$CG_REPORT_ROOT"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: source-checks-${{ matrix.os }}
-          path: artifacts/test-runs/
-          if-no-files-found: error
+          path: ${{ env.CG_REPORT_ROOT }}
+          if-no-files-found: warn
   candidate:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: checks
@@ -67,14 +72,19 @@ jobs:
       - run: rustup toolchain install stable --profile minimal
       - run: python -m pip install -r controller/requirements.txt zstandard==0.23.0
       - run: npm ci --prefix client
+      - name: Select candidate output directory
+        shell: bash
+        run: |
+          python -c "from pathlib import Path; print('CG_OUTPUT='+str(Path.home()/'cg-candidate'))" >> "$GITHUB_ENV"
       - name: Build and test candidate (not a release)
+        shell: bash
         run: >-
-          python distribution/accept.py --output artifacts/candidate
+          python distribution/accept.py --output "$CG_OUTPUT"
           --linux-filename cpython-3.11.15+20260623-x86_64-unknown-linux-gnu-pgo+lto-full.tar.zst
           --linux-sha256 ca7dadd778176c1aac3d37f3444adcb7bb2aa5c2e8e282f856727811b0207cdf
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: candidate-${{ matrix.os }}
-          path: artifacts/candidate/
+          path: ${{ env.CG_OUTPUT }}
           if-no-files-found: error
