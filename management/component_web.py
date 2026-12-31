@@ -4,6 +4,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 from versioning import version_info
 from domain_process import request,serve
+from startup_timing import mark
 from platform_support.secure_files import ensure_private_directory, ensure_private_tree, replace_private_file, write_private_file
 ROOT=Path(__file__).resolve().parent.parent
 DIR=Path.home()/'.common-ground'/'web'
@@ -61,11 +62,14 @@ def main():
         print('网页客户端 配置已更新');return
     if a.action=='start':
         from versioning import require_builds
+        mark('web.verify_build_begin')
         require_builds('web')
+        mark('web.verify_build_end')
         current.update({key:value for key,value in (('host',a.host),('port',a.port),('controller_url',a.controller_url)) if value is not None})
         validate(current['host'],current['port'],current.get('controller_url'))
         command=[sys.executable,str(ROOT/'management/web_server.py'),'--host',current['host'],'--port',str(current['port'])]
         if current.get('controller_url'):command+=['--controller-url',current['controller_url']]
+        mark('web.supervisor_begin')
         serve('web',DIR,command,runtime=current);return
     result={'component':'web','built':(ROOT/'client/dist/index.html').is_file(),'configuration':current}
     if a.action=='status':

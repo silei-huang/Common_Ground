@@ -17,6 +17,7 @@ import re
 import signal
 import socket
 import importlib.util
+import locale
 from concurrent.futures import ThreadPoolExecutor, wait, FIRST_COMPLETED
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -28,6 +29,31 @@ from platform_support.secure_files import ensure_private_directory, ensure_priva
 
 
 def utc(): return dt.datetime.now(dt.timezone.utc).isoformat()
+
+
+def environment_fingerprint(groups, ids, before):
+    """Record versions and non-sensitive execution conditions, never environment values."""
+    def version(command, pattern):
+        try:
+            output=subprocess.run(command,capture_output=True,text=True,errors='replace',timeout=10,check=True).stdout.strip()
+            match=re.search(pattern,output)
+            return match.group(0) if match else None
+        except (OSError,subprocess.SubprocessError):return None
+    browser=os.environ.get('CG_CHROME_PATH')
+    browser_version=version([browser,'--version'],r'(?:Chromium|Google Chrome|Chrome) [0-9.]+') if browser else None
+    if not browser_version and os.environ.get('CG_BUNDLED_CHROMIUM'):
+        browser_version=version(['node','--input-type=module','-e',
+            "import {chromium} from './tests/browser-dependency.mjs'; import {execFileSync} from 'node:child_process'; console.log(execFileSync(chromium.executablePath(),['--version'],{encoding:'utf8'}))"],
+            r'(?:Chromium|Google Chrome|Chrome) [0-9.]+')
+    return {'os':platform.system(),'os_release':platform.release(),'architecture':platform.machine(),
+            'python_version':platform.python_version(),'stdout_encoding':sys.stdout.encoding,
+            'preferred_encoding':locale.getpreferredencoding(False),'utf8_mode':bool(sys.flags.utf8_mode),
+            'node':version(['node','--version'],r'v[0-9.]+'),
+            'rust':version(['rustc','--version'],r'rustc [0-9.]+'),
+            'chromium':browser_version,'administrator':is_admin(),
+            'report_directory_policy':'private directory validated by platform security layer',
+            'selected_groups':list(groups),'selected_ids':list(ids),
+            'build_state':'existing artifacts' if before else 'no build artifacts detected'}
 
 
 def source_identity():
@@ -179,8 +205,10 @@ def main(argv=None):
     ensure_private_directory(args.report_root)
     out=args.report_root/run_id
     if not ensure_private_directory(out):raise FileExistsError('report run directory already exists')
+    before=artifacts()
     report={'schema':1,'run_id':run_id,'started':utc(),'source':identity,'platform':sys.platform,
-            'jobs':args.jobs,'architecture':platform.machine(),'python':sys.version,'artifacts_before':artifacts(),'tests':[]}
+            'jobs':args.jobs,'architecture':platform.machine(),'python':sys.version,'artifacts_before':before,
+            'environment':environment_fingerprint(args.group,args.id,before),'tests':[]}
     assets=list(inventory(specs))
     unclassified=[x['path'] for x in assets if x['classification']=='unclassified']
     report['unclassified_assets']=unclassified

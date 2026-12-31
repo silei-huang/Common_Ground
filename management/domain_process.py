@@ -4,6 +4,7 @@ from pathlib import Path
 from file_lock import lock_exclusive_nonblocking
 from local_ipc import AuthenticationError, client_request, server_request
 from process_control import spawn_with_stop
+from startup_timing import mark
 ROOT=Path(__file__).resolve().parent.parent
 sys.path.insert(0,str(ROOT))
 from platform_support.secure_files import close_private_lock, ensure_private_directory, ensure_private_tree, open_private_lock, publish_private_file, read_private_file
@@ -111,6 +112,7 @@ def remove_owned_endpoint(path, identity):
 
 
 def serve(kind,directory,cmd,runtime=None):
+    if kind=='web':mark('web.endpoint_begin')
     sock,lock=endpoint(kind,directory)
     ensure_private_tree(directory)
     ensure_private_directory(directory)
@@ -143,9 +145,11 @@ def serve(kind,directory,cmd,runtime=None):
     def handler(*_):stop.set()
     signal.signal(signal.SIGTERM,handler);signal.signal(signal.SIGINT,handler)
     try:
+        if kind=='web':mark('web.child_spawn_begin')
         if kind in ('server','controller'):
             child,stop_write=spawn_with_stop(cmd,cwd=ROOT,stdin=sys.stdin,stdout=sys.stdout,stderr=sys.stderr,env=os.environ)
         else:child=subprocess.Popen(cmd,cwd=ROOT,stdin=sys.stdin,stdout=sys.stdout,stderr=sys.stderr)
+        if kind=='web':mark('web.child_spawn_end')
         while child.poll() is None and not stop.is_set():
             try:conn,_=listener.accept()
             except socket.timeout:continue

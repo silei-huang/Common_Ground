@@ -14,6 +14,14 @@ spec=importlib.util.spec_from_file_location('cg_test_runner',ROOT/'tests/run.py'
 runner=importlib.util.module_from_spec(spec);spec.loader.exec_module(runner)
 
 class RunnerTests(unittest.TestCase):
+    def test_environment_fingerprint_has_no_environment_values(self):
+        with patch.dict('os.environ', {'CG_TEST_SECRET': 'sensitive-fixture-value'}):
+            result=runner.environment_fingerprint(['sample'],['example'],{})
+        self.assertEqual(result['selected_groups'],['sample'])
+        self.assertEqual(result['selected_ids'],['example'])
+        self.assertEqual(result['build_state'],'no build artifacts detected')
+        self.assertNotIn('sensitive-fixture-value',json.dumps(result))
+
     def run_specs(self,specs,group='sample',jobs=1):
         with tempfile.TemporaryDirectory() as tmp:
             report_root=Path(tmp)/'reports'

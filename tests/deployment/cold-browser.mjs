@@ -1,7 +1,7 @@
-import assert from 'node:assert/strict';import {spawn,execFileSync} from '../support/process.mjs';import {mkdir,mkdtemp,readFile,readdir,rm} from 'node:fs/promises';import {tmpdir} from 'node:os';import {join} from 'node:path';import net from 'node:net';import {setTimeout as delay} from 'node:timers/promises';import {chromium} from '../browser-dependency.mjs';
+import assert from 'node:assert/strict';import {spawn,execFileSync,consoleText} from '../support/process.mjs';import {mkdir,mkdtemp,readFile,readdir,rm} from 'node:fs/promises';import {tmpdir} from 'node:os';import {join} from 'node:path';import net from 'node:net';import {setTimeout as delay} from 'node:timers/promises';import {chromium} from '../browser-dependency.mjs';
 const home=await mkdtemp(join(tmpdir(),'cg-cold-browser-')),env={...process.env,HOME:home,...(process.platform==='win32'?{USERPROFILE:home}:{})},children=[];let browser,logs='';
 const server=join(home,'.common-ground/server'),ctrl=join(home,'.common-ground/controller'),launch=join(home,'.common-ground/launcher');
-const run=(prog,args)=>execFileSync(prog==='cg-auth'?'./controller/.venv/bin/python':'./'+prog,prog==='cg-auth'?['management/cg_cli.py','launcher',...args]:args,{cwd:process.cwd(),env,stdio:['ignore','pipe','pipe']});
+const run=(prog,args)=>execFileSync(prog==='cg-auth'?'./controller/.venv/bin/python':'./'+prog,prog==='cg-auth'?['management/cg_cli.py','launcher',...args]:args,{cwd:process.cwd(),env,stdio:['ignore','pipe','pipe'],encoding:'utf8'});
 const port=async()=>new Promise(resolve=>{const s=net.createServer().listen(0,'127.0.0.1',()=>{const n=s.address().port;s.close(()=>resolve(n));});});
 const start=(cmd,args,extra={})=>{const p=spawn(cmd,args,{cwd:process.cwd(),env:{...env,...extra},stdio:['ignore','pipe','pipe']});p.stdout.on('data',d=>logs+=d);p.stderr.on('data',d=>logs+=d);children.push(p);return p;};
 const ready=async url=>{for(let i=0;i<200;i++){try{await fetch(url);return;}catch{await delay(50);}}throw Error('service startup timeout: '+logs);};
@@ -25,7 +25,7 @@ try{
  start(process.execPath,['client/node_modules/vite/bin/vite.js','client','--config','client/vite.config.js','--host','127.0.0.1','--port',String(vp)],{CG_CONTROLLER_GATEWAY_URL:`http://127.0.0.1:${cg}`});
  await ready(`http://127.0.0.1:${cg}/nope`);await ready(`http://127.0.0.1:${vp}/`);
  for(const command of ['cg-server','cg-controller']){
-  let rejected=false;try{run(command,['start']);}catch(error){rejected=true;assert.match(String(error.stderr),/端口已有程序监听/);}assert(rejected,`${command} allowed duplicate startup`);
+  let rejected=false;try{run(command,['start']);}catch(error){rejected=true;assert.match(consoleText(error.stderr),/端口已有程序监听/);}assert(rejected,`${command} allowed duplicate startup`);
   const report=JSON.parse(run(command,['inspect','--json']).toString());assert.equal(report.configuration,'ready');assert(report.listening.every(Boolean));
  }
  browser=await chromium.launch({...(process.env.CG_CHROME_PATH ? {executablePath:process.env.CG_CHROME_PATH} : {channel:'chrome'}),headless:true});

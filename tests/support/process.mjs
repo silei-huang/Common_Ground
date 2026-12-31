@@ -3,6 +3,9 @@ import {spawn as rawSpawn, spawnSync, execFileSync as rawExecFileSync} from 'nod
 import {dirname, resolve} from 'node:path';
 import {existsSync} from 'node:fs';
 
+// Match human-readable diagnostics when a legacy Windows stream cannot encode them.
+export const consoleText = value => String(value).replace(/\\u([0-9a-f]{4})/gi, (_,hex) => String.fromCharCode(parseInt(hex,16)));
+
 export function adaptCommand(command, args = [], platform = process.platform, env = process.env) {
   if (platform !== 'win32' || typeof command !== 'string') return [command, args];
   const normalized = command.replaceAll('\\', '/');

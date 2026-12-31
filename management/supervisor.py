@@ -3,6 +3,7 @@ import ipaddress, json, os, signal, socket, subprocess, sys, threading, time
 from datetime import datetime
 from pathlib import Path
 from runtime_paths import server_executable
+from console_io import configure_console_output
 from urllib.parse import urlsplit
 
 ROOT=Path(__file__).resolve().parent.parent
@@ -52,6 +53,7 @@ def admin_summary(data):
     return {'pending_approved':'申请已批准','pending_rejected':'申请已拒绝','code_cancelled':'授权码已取消','revocation_confirmed':'授权已撤销','request_rejected':'服务端拒绝操作；可能已处理、过期或编号无效，服务端未提供具体原因'}.get(kind,'操作未完成；请核对输入和服务状态')
 
 def run(kind):
+    configure_console_output()
     if len(sys.argv)!=2:raise SystemExit(f'usage: {Path(sys.argv[0]).name} CONFIG.json')
     cfg=json.loads(read_private_file(sys.argv[1],1024*1024));env=os.environ.copy()
     def val(name,default=None):
@@ -172,6 +174,9 @@ def run(kind):
                 if child.poll() is not None:raise RuntimeError(f'{name} exited with status {child.returncode}')
             time.sleep(0.2)
     except (OSError,RuntimeError,ValueError) as error:
+        if env.get('CG_HEALTH_DIAGNOSTICS')=='1':
+            import traceback
+            traceback.print_exc()
         print(f'启动或运行失败：{error}',file=sys.stderr,flush=True)
         raise SystemExit(1)
     finally:

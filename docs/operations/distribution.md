@@ -40,6 +40,16 @@ Chromium and runs on Linux x64, macOS ARM64 and Windows x64. Verify actual runne
 architecture in reports. Do not dispatch or push without release-owner approval.
 The existing general CI still triggers on push/pull request.
 
+For the same source checks used by general CI, run
+`python tests/run.py --group ci-main --group ci-platform --group browser --jobs 4`
+with the browser dependencies available. The isolated report records tool versions,
+output encoding, platform and whether build artifacts existed at the start; a missing
+browser version is recorded as unknown. It also records the source identity and test
+outcomes. Windows' independent low-user security check remains a separate privileged
+gate and must be run from an elevated session; it is not implied by the source checks.
+The Windows platform checks include a redirected CP1252 startup test, so an ambient
+UTF-8 setting is not needed to exercise that compatibility boundary.
+
 Distribute only the archive and independently published SHA256SUMS. The internal
 manifest detects damage, not malicious replacement of both payload and manifest.
 Extract to a new directory; use cg/cg.cmd and the component wrappers. No build

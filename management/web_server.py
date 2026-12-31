@@ -1,5 +1,6 @@
 """Serve only built client assets; no Controller proxy or management endpoints."""
 from startup_timing import mark
+from console_io import configure_console_output
 import argparse
 import gzip
 import http.server
@@ -82,6 +83,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         pass
 
 def main():
+    configure_console_output()
     parser=argparse.ArgumentParser();parser.add_argument('--host',default=os.environ.get('CG_WEB_HOST','127.0.0.1'));parser.add_argument('--port',type=int,default=int(os.environ.get('CG_WEB_PORT','9606')))
     parser.add_argument('--controller-url',default=os.environ.get('CG_WEB_CONTROLLER_URL'))
     args=parser.parse_args()

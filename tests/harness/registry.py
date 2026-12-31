@@ -196,6 +196,7 @@ def definitions():
         tests.append(Test('deployment.'+name, ('{python}',f'tests/deployment/{name}.py','-v'), groups+('full',), platforms, requires=requires, depends=depends, timeout=300))
     tests.append(Test('security.windows_low_user', ('powershell.exe','-NoProfile','-NonInteractive','-File','tests/deployment/windows_low_user.ps1'), ('privileged',), ('win32',), requires=('powershell.exe','python:win32file'), depends=('build.server',), timeout=300, administrator=True,
                       covers=('tests/deployment/windows_low_user_fixture.py',)))
+    tests.append(Test('deployment.windows_console_startup', ('{python}','tests/deployment/windows_console_startup.py','-v'), ('platform','full'), ('win32',), depends=('build.client',), timeout=120))
     # These historical scripts execute POSIX entry points or import pty; the
     # Windows deployment contract is covered by the native launcher suite.
     posix_deployment = ('bind','deployment','joint','packages','public','setup','supervisor','ui-cli-socket')
@@ -320,7 +321,7 @@ def definitions():
                    'deployment.windows_entry','deployment.public_gate','deployment.process_control',
                    'deployment.process_tree','deployment.local_ipc','deployment.domain_ipc',
                    'deployment.joint_ipc','deployment.server_admin_ipc','deployment.console_io',
-                   'deployment.windows_secure_files','deployment.windows_setup','deployment.windows_native',
+                   'deployment.windows_secure_files','deployment.windows_setup','deployment.windows_native','deployment.windows_console_startup',
                    'managed.controller_unit','rust.admission','rust.platform_fs',
                    'rust.local_ipc'}
     return [replace(test,parallel_safe=test.parallel_safe and test.id not in ('deployment.posix.public', 'js.network.card-wire-shared', 'js.network.compressed-rate', 'js.network.network-integration'),groups=test.groups + (('source-full',) if 'full' in test.groups and test.id != 'distribution.deployment' else ()) + (('ci-main',) if test.id in main_ci else ())

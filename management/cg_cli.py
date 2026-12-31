@@ -304,4 +304,7 @@ def main():
             import traceback
             traceback.print_exc()
         print('操作未完成：',str(e),file=sys.stderr);raise SystemExit(1)
-if __name__=='__main__':main()
+if __name__=='__main__':
+    from console_io import configure_console_output
+    configure_console_output()
+    main()

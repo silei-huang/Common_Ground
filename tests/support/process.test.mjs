@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
-import {adaptCommand} from './process.mjs';
+import {adaptCommand,consoleText} from './process.mjs';
+assert.equal(consoleText(String.raw`\u7533\u8bf7`),'申请');
+assert.equal(consoleText('申请'),'申请');
 const env={CG_TEST_PYTHON:'C:/fixture/python.exe'};
 let [cmd,args]=adaptCommand('./cg-web',['start','--port','123'], 'win32',env);
 assert.equal(cmd,env.CG_TEST_PYTHON);assert(args[0].replaceAll('\\','/').endsWith('/management/windows_entry.py'));assert.deepEqual(args.slice(1),['cg-web','start','--port','123']);
