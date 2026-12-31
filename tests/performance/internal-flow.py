@@ -3,7 +3,7 @@ import json,os,re,shutil,subprocess,tempfile
 from pathlib import Path
 Path('artifacts/network-performance').mkdir(parents=True, exist_ok=True)
 root=Path(__file__).resolve().parents[2]
-with tempfile.TemporaryDirectory(prefix='cg-m517-internal-') as tmp:
+with tempfile.TemporaryDirectory(prefix='cg-performance-internal-') as tmp:
  d=Path(tmp);log=d/'counts.jsonl';flow=d/'flow.json'
  for name in ('management','gateway'):shutil.copytree(root/name,d/name,ignore=shutil.ignore_patterns('__pycache__'))
  (d/'controller').mkdir()

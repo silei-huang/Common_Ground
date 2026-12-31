@@ -6,6 +6,8 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 ROOT=Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0,str(ROOT/'controller'))
 from main import application_bytes,controller_bytes,registration_bytes,online_bytes
+sys.path.insert(0,str(ROOT/'management'))
+from admin_endpoint import admin_request
 
 def port():
  s=socket.socket();s.bind(('127.0.0.1',0));v=s.getsockname()[1];s.close();return v
@@ -75,8 +77,7 @@ class Joint(unittest.TestCase):
      registration={'pair_id':pair,'server_id':info['server_id'],'version':1,'a_public':list(pub(a)),'b_public':list(pub(b)),'a_signature':list(sa),'b_signature':list(sb)}
      self.assertEqual(asyncio.run(submit())['status'],'pending')
     listing=command('pending-list');self.assertIn('c'*32,listing);self.assertIn('d'*32,listing)
-    with socket.socket(socket.AF_UNIX,socket.SOCK_STREAM) as admin:
-     admin.connect(str(root/'server/admin.sock'));admin.sendall(json.dumps({'type':'pending_reject','id':'c'*32}).encode());admin.shutdown(socket.SHUT_WR);self.assertEqual(json.loads(admin.recv(4096))['type'],'pending_rejected')
+    self.assertEqual(admin_request(root/'server/admin.sock',{'type':'pending_reject','id':'c'*32})['type'],'pending_rejected')
     self.assertIn('列表已变化',command('approve 1'))
     listing=command('pending-list');self.assertNotIn('c'*32,listing);self.assertIn('d'*32,listing)
     self.assertIn('申请已拒绝',command('reject 1'))

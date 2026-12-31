@@ -1,6 +1,7 @@
 """Local build provenance and centralized exact-version policy."""
 import hashlib,json,os,tempfile,re,subprocess
 from pathlib import Path
+from runtime_paths import server_executable
 ROOT=Path(__file__).resolve().parent.parent
 KINDS=('server','controller','web')
 
@@ -24,8 +25,8 @@ def check_compatibility(local,remote):return bool(local) and local==remote
 def tree(path):return sorted(p for p in path.rglob('*') if p.is_file())
 
 def paths(kind):
-    if kind=='server':return [ROOT/'server/target/debug/common-ground-server',ROOT/'server/Cargo.toml',ROOT/'server/Cargo.lock',ROOT/'gateway/server_gateway.py']+tree(ROOT/'server/src')+tree(ROOT/'server/config')
-    if kind=='controller':return sorted((ROOT/'controller').glob('*.py'))+[ROOT/'controller/VERSION',ROOT/'controller/requirements.txt',ROOT/'controller/.venv/pyvenv.cfg',ROOT/'gateway/controller_gateway.py']
+    if kind=='server':return [server_executable(ROOT),ROOT/'server/Cargo.toml',ROOT/'server/Cargo.lock',ROOT/'gateway/server_gateway.py']+sorted((ROOT/'platform_support').glob('*.py'))+tree(ROOT/'server/src')+tree(ROOT/'server/config')
+    if kind=='controller':return sorted((ROOT/'controller').glob('*.py'))+[ROOT/'controller/VERSION',ROOT/'controller/requirements.txt',ROOT/'controller/.venv/pyvenv.cfg',ROOT/'gateway/controller_gateway.py']+sorted((ROOT/'platform_support').glob('*.py'))
     if kind=='web':return [ROOT/'server/config/battle.json']+tree(ROOT/'client/dist')+tree(ROOT/'client/src')+[p for p in sorted((ROOT/'client').iterdir()) if p.is_file() and p.name in ('package.json','package-lock.json','index.html','vite.config.js','vite.config.ts','test-card-definitions.js','tsconfig.json')]
     return []
 
@@ -53,6 +54,14 @@ def record_build(kind,commit=None):
 
 def version_info(component):
     source=component_version(component);result={'component':component,'version':source,'compatibility':'exact','built_version':None,'build_version':None,'build_verified':False}
+    if os.environ.get('CG_DISTRIBUTION')=='1':
+        from distribution_runtime import verify
+        try:
+            manifest=verify(ROOT); built=manifest['versions'][component]
+            result.update(built_version=built,build_version=manifest['build_version'],
+                          build_verified=check_compatibility(source,built) and check_compatibility(source,project_version()))
+        except (OSError,ValueError,KeyError,TypeError):pass
+        return result
     try:
         record=json.loads((ROOT/'artifacts/build-versions'/ (component+'.json')).read_text())
         result['built_version']=record['version']

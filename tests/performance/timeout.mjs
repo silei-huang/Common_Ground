@@ -1,6 +1,6 @@
 import { mkdirSync as cgEnsureOutput } from 'node:fs';
 cgEnsureOutput('artifacts/network-performance', {recursive:true});
-import {spawn} from 'node:child_process';
+import {spawn} from '../support/process.mjs';
 import {mkdtemp,writeFile,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';

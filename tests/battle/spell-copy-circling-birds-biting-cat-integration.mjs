@@ -1,14 +1,15 @@
+import {raceWithTimeout} from '../support/race-timeout.mjs';
 import {flatBattleFixture} from '../support/battle-config.mjs';
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';import {mkdtemp,readFile,writeFile,rm} from 'node:fs/promises';import {tmpdir} from 'node:os';import {join} from 'node:path';import net from 'node:net';import {setTimeout as delay} from 'node:timers/promises';
 const dir=await mkdtemp(join(tmpdir(),'cg-spell-copy-circling-birds-biting-cat-integration-')),cfg=flatBattleFixture(JSON.parse(await readFile('server/config/battle.json','utf8')));
 Object.assign(cfg,{sudden_death_start:0,sudden_death_first:4,sudden_death_interval:100,sudden_death_initial_ratio:1,sudden_death_ratio_step:0});cfg.test_deck=['circling_birds','biting_cat','spell_copy','test_instant'];cfg.card_definitions.circling_birds.parameters.radius=12;cfg.mana_initial=20;cfg.mana_max=20;const config=join(dir,'battle.json');await writeFile(config,JSON.stringify(cfg));
-const port=await new Promise(resolve=>{const s=net.createServer().listen(0,'127.0.0.1',()=>{const n=s.address().port;s.close(()=>resolve(n));});});
+const port = process.env.CG_TEST_LEASED_PORT ? Number(process.env.CG_TEST_LEASED_PORT) : await new Promise(resolve=>{const s=net.createServer().listen(0,'127.0.0.1',()=>{const n=s.address().port;s.close(()=>resolve(n));});});
 const server=spawn('server/target/debug/common-ground-server',[],{env:{...process.env,CG_SERVER_PORT:String(port),CG_BATTLE_CONFIG:config},stdio:['ignore','pipe','pipe']});const sockets=[];
 async function until(fn,label){for(let i=0;i<300;i++){const value=fn();if(value)return value;await delay(20);}throw Error('timeout: '+label);}
 async function connect(){const ws=new WebSocket(`ws://127.0.0.1:${port}`),messages=[];sockets.push(ws);ws.onmessage=e=>{const m=JSON.parse(e.data);messages.push(m);if(m.type==='snapshot')ws.send(JSON.stringify({type:'ack',seq:m.seq,token:m.ack_token}));};await new Promise((r,j)=>{ws.onopen=r;ws.onerror=j});return{ws,messages};}
 try{
- await Promise.race([new Promise((r,j)=>{server.stdout.once('data',r);server.once('exit',c=>j(Error('server exit '+c))); }),delay(5000).then(()=>{throw Error('startup');})]);
+ await raceWithTimeout(new Promise((r,j)=>{server.stdout.once('data',r);server.once('exit',c=>j(Error('server exit '+c))); }), 5000, ()=>{throw Error('startup');});
  const a=await connect(),b=await connect(),snap=(c,p)=>c.messages.find(m=>m.type==='snapshot'&&p(m));
  const ia=await until(()=>snap(a,m=>m.private),'A'),ib=await until(()=>snap(b,m=>m.private),'B');const card=(s,k)=>s.private.hand.find(c=>c.kind===k);
  assert(card(ia,'circling_birds')&&card(ia,'biting_cat')&&card(ia,'spell_copy'));assert.equal(card(ia,'circling_birds').cost,2);assert.equal(card(ia,'biting_cat').cost,7);

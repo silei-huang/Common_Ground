@@ -1,0 +1,10 @@
+import assert from 'node:assert/strict';
+import {raceWithTimeout} from './race-timeout.mjs';
+import {spawnSync} from 'node:child_process';
+assert.equal(await raceWithTimeout(Promise.resolve(42), 5000, () => {throw Error('unexpected');}),42);
+await assert.rejects(raceWithTimeout(Promise.reject(Error('operation')),5000,()=>{throw Error('timeout');}),/operation/);
+await assert.rejects(raceWithTimeout(new Promise(()=>{}),10,()=>{throw Error('deadline');}),/deadline/);
+const url=new URL('./race-timeout.mjs',import.meta.url).href;
+const child=spawnSync(process.execPath,['--input-type=module','-e',`import {raceWithTimeout} from ${JSON.stringify(url)}; await raceWithTimeout(Promise.resolve(),60000,()=>{throw Error('timeout')});`],{timeout:5000});
+assert.equal(child.error,undefined);assert.equal(child.status,0);
+console.log('PASS timeout cancellation and rejection');

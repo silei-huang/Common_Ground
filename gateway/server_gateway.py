@@ -9,17 +9,19 @@ import ipaddress
 import os
 import secrets
 import ssl
-import stat
 import struct
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from platform_support.secure_files import read_private_file
 
 
 def read_secret(env):
     path = os.environ[env]
-    info = os.lstat(path)
-    if not stat.S_ISREG(info.st_mode) or info.st_mode & 0o077 or info.st_size > 128:
-        raise ValueError(f'{env} must name a private regular file')
-    with open(path, encoding='ascii') as source:
-        value = source.read(128).strip()
+    try:
+        value = read_private_file(path, 128).decode('ascii').strip()
+    except ValueError as error:
+        raise ValueError(f'{env} must name a private regular file') from error
     if len(value) != 64 or any(c not in '0123456789abcdefABCDEF' for c in value):
         raise ValueError(f'{env} must contain 64 hexadecimal characters')
     return value

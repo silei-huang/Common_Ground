@@ -1,3 +1,4 @@
+import {raceWithTimeout} from '../support/race-timeout.mjs';
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
 import {mkdtemp, readFile, writeFile, rm} from 'node:fs/promises';
@@ -25,12 +26,10 @@ async function snapshot(path) {
   });
   let ws;
   try {
-    await Promise.race([
-      new Promise((resolve, reject) => {
+    await raceWithTimeout(new Promise((resolve, reject) => {
         server.stdout.on('data', chunk => {if (String(chunk).includes('listening')) resolve();});
         server.once('exit', code => reject(Error(`server exited ${code}`)));
-      }), delay(5000).then(() => {throw Error('startup timeout');}),
-    ]);
+      }), 5000, ()=>{throw Error('startup timeout');});
     ws = new WebSocket(`ws://127.0.0.1:${p}`);
     return await new Promise((resolve, reject) => {
       const timeout = setTimeout(() => reject(Error('snapshot timeout')), 5000);

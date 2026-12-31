@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
 import net from 'node:net';
 import {setTimeout as delay} from 'node:timers/promises';
-const port = await new Promise((resolve, reject) => { const probe = net.createServer(); probe.on('error', reject); probe.listen(0, '127.0.0.1', () => {const value = probe.address().port; probe.close(() => resolve(value));}); });
-const server = spawn('cargo', ['run','--quiet','--manifest-path','server/Cargo.toml'], {stdio:['ignore','pipe','inherit'], env:{...process.env, CG_SERVER_PORT:String(port)}});
+const port = process.env.CG_TEST_LEASED_PORT ? Number(process.env.CG_TEST_LEASED_PORT) : await new Promise((resolve, reject) => { const probe = net.createServer(); probe.on('error', reject); probe.listen(0, '127.0.0.1', () => {const value = probe.address().port; probe.close(() => resolve(value));}); });
+const server = spawn('server/target/debug/common-ground-server', [], {stdio:['ignore','pipe','inherit'], env:{...process.env, CG_SERVER_PORT:String(port)}});
 const sockets = [];
 function connect() { return new Promise((resolve,reject) => {const ws = new WebSocket(`ws://127.0.0.1:${port}`); const messages=[]; ws.addEventListener('message', e=>{const m=JSON.parse(e.data);messages.push(m);if(m.type==='error')console.log('server error',JSON.stringify(m));if(m.type==='snapshot'&&m.private?.cast_rejection_counts?.some(Boolean)) {const r=JSON.stringify(m.private.cast_rejection_counts);if(globalThis.__cgLastReject!==r){globalThis.__cgLastReject=r;console.log('cast rejection counts',r);}}if(m.type==='snapshot')ws.send(JSON.stringify({type:'ack',seq:m.seq,token:m.ack_token}));}); ws.addEventListener('open',()=>{sockets.push(ws); resolve({ws,messages});},{once:true}); ws.addEventListener('error',reject,{once:true});}); }
 async function until(fn, label) {for(let i=0;i<250;i++){const value=fn(); if(value) return value; await delay(30);} throw new Error(`timeout: ${label}`);}

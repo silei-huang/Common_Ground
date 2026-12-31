@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import {adaptCommand} from './process.mjs';
+const env={CG_TEST_PYTHON:'C:/fixture/python.exe'};
+let [cmd,args]=adaptCommand('./cg-web',['start','--port','123'], 'win32',env);
+assert.equal(cmd,env.CG_TEST_PYTHON);assert(args[0].replaceAll('\\','/').endsWith('/management/windows_entry.py'));assert.deepEqual(args.slice(1),['cg-web','start','--port','123']);
+[cmd,args]=adaptCommand('client/node_modules/.bin/vite',['--port','42'],'win32',env);
+assert.equal(cmd,process.execPath);assert(args[0].replaceAll('\\','/').endsWith('/client/node_modules/vite/bin/vite.js'));assert.deepEqual(args.slice(1),['--port','42']);
+[cmd,args]=adaptCommand('server/target/debug/common-ground-server',[],'win32',env);
+assert(cmd.replaceAll('\\','/').endsWith('/server/target/debug/common-ground-server.exe'));assert.deepEqual(args,[]);
+assert.throws(()=>adaptCommand('./cg',['status'],'win32',{}),/CG_TEST_PYTHON/);
+assert.deepEqual(adaptCommand('./cg',['status'],'darwin',{}),['./cg',['status']]);
+console.log('PASS cross-platform test command adaptation');

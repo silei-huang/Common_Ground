@@ -1,3 +1,4 @@
+import {raceWithTimeout} from '../support/race-timeout.mjs';
 import {flatBattleFixture} from '../support/battle-config.mjs';
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
@@ -15,14 +16,14 @@ const config=join(dir,'battle.json');await writeFile(config,JSON.stringify(cfg))
 const cards=['disarming','circling_birds','biting_cat','random_lightning','flying_broomstick','exploding_sand','speed_increasing_spell','strengthen_liquid'];
 const deck=echo=>({cards:cards.map(kind=>({kind,level:18})),companions:[{kind:'resource_painter',level:18}],echo});
 const loadouts=join(dir,'loadouts.json');await writeFile(loadouts,JSON.stringify([deck('card_order_strengthener'),deck(null)]));
-const port=await new Promise(resolve=>{const s=net.createServer().listen(0,'127.0.0.1',()=>{const n=s.address().port;s.close(()=>resolve(n));});});
+const port = process.env.CG_TEST_LEASED_PORT ? Number(process.env.CG_TEST_LEASED_PORT) : await new Promise(resolve=>{const s=net.createServer().listen(0,'127.0.0.1',()=>{const n=s.address().port;s.close(()=>resolve(n));});});
 const server=spawn('server/target/debug/common-ground-server',[],{env:{...process.env,CG_SERVER_PORT:String(port),CG_BATTLE_CONFIG:config,CG_PLAYER_LOADOUTS:loadouts},stdio:['ignore','pipe','pipe']});
 let stderr='';server.stderr.on('data',chunk=>{stderr+=chunk;});
 const sockets=[];
 async function until(f,label){for(let i=0;i<500;i++){const x=f();if(x)return x;await delay(20);}throw Error(label);}
 async function connect(){const ws=new WebSocket(`ws://127.0.0.1:${port}`),frames=[];sockets.push(ws);ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.type==='snapshot'){assert(isSnapshot(m),'client must accept the authoritative frame');frames.push(m);ws.send(JSON.stringify({type:'ack',seq:m.seq,token:m.ack_token}));}};await new Promise((r,j)=>{ws.onopen=r;ws.onerror=j});return{ws,frames};}
 try{
- await Promise.race([new Promise((r,j)=>{server.stdout.once('data',r);server.once('exit',c=>j(Error(`server ${c}: ${stderr}`)));}),delay(5000).then(()=>{throw Error('startup timeout');})]);
+ await raceWithTimeout(new Promise((r,j)=>{server.stdout.once('data',r);server.once('exit',c=>j(Error(`server ${c}: ${stderr}`)));}), 5000, ()=>{throw Error('startup timeout');});
  const owner=await connect(),peer=await connect();
  const initial=await until(()=>owner.frames.find(f=>f.private?.echo==='card_order_strengthener'),'CardOrderStrengthener initial snapshot');
  await until(()=>peer.frames.find(f=>f.private),'peer initial snapshot');

@@ -1,6 +1,6 @@
 import {flatBattleFixture} from '../support/battle-config.mjs';
 import assert from 'node:assert/strict';
-import {spawn} from 'node:child_process';
+import {spawn} from '../support/process.mjs';
 import {readFile,mkdtemp,writeFile,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';

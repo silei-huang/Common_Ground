@@ -3,7 +3,7 @@ import {spawn,execFileSync} from 'node:child_process';
 import net from 'node:net';
 import {setTimeout as sleep} from 'node:timers/promises';
 const [hz='60',mode='normal',secondsArg='12',port='19551']=process.argv.slice(2);const seconds=Number(secondsArg);
-if(!['60','30','20','15','12','10','7.5','6','5','4','3','2','1'].includes(hz)||!['normal','pause','flood','invalid','cast'].includes(mode)||seconds<3||seconds>1200||Number(port)<1024)throw Error('invalid bounded arguments');
+if(!['60','30','20','15'].includes(hz)||!['normal','pause','flood','invalid','cast'].includes(mode)||seconds<3||seconds>1200||Number(port)<1024)throw Error('invalid bounded arguments');
 const server=spawn('server/target/release/common-ground-server',[],{env:{...process.env,CG_SERVER_PORT:port},stdio:['ignore','pipe','pipe']});let logs='';server.stdout.on('data',d=>logs+=d);server.stderr.on('data',d=>logs+=d);
 let ws,other,stopped=false;let snapshots=[],sizes=[],sent=0,failures=0,slowBytes=0,slowTicks=[],timer,sampler;const resources=[];
 try{

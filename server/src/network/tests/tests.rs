@@ -61,3 +61,18 @@ fn ack_only_sent_and_cumulative() {
     assert!(!w.ack(1, &second));
     assert!(!w.ack(0, &first));
 }
+
+#[test]
+fn ack_timeout_boundary_without_wall_clock_wait() {
+    let timeout = Duration::from_secs(15);
+    let mut w = AckWindow::default();
+    assert!(!w.stalled(timeout));
+    w.record();
+    w.pending.front_mut().unwrap().2 = Instant::now() - Duration::from_secs(14);
+    assert!(!w.stalled(timeout));
+    w.pending.front_mut().unwrap().2 = Instant::now() - timeout;
+    assert!(w.stalled(timeout));
+    let (seq, token, _) = w.pending.front().unwrap().clone();
+    assert!(w.ack(seq, &token));
+    assert!(!w.stalled(timeout));
+}

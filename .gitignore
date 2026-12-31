@@ -74,3 +74,19 @@ controller-state.json.lock
 /docs/network-packet-audit-samples/multiple-projectiles.json*
 /docs/network-packet-audit-samples/projectile.json*
 /artifacts/
+
+# Local filesystem metadata and VM infrastructure
+._*
+__MACOSX/
+*.[vV][dD][iI]
+*.vmdk
+*.vhd
+*.vhdx
+*.vbox
+*.vbox-prev
+*.sav
+*.iso
+/CG-Windows/
+/.local-vm/
+/W1-progress.md
+/W1-R*-progress.md

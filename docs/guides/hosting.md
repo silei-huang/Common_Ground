@@ -2,11 +2,15 @@
 
 如果你只是想参加朋友的对战，不需要下载项目，请看[玩家参战指南](playing.md)。只有开服者需要完成以下操作。
 
-目前推荐使用 macOS 或 Ubuntu。Windows 原生及 WSL2 尚未验收。首次安装需要联网。
+支持 macOS、Linux 和 Windows 原生运行。WSL2 尚未验收。
+
+优先使用 Releases 中与操作系统和处理器架构匹配的正式独立运行发行包（如已提供）。源码安装需要准备开发依赖，首次安装通常需要联网。
+
+以下命令以 Unix shell 为例。Windows 用户使用 PowerShell，将 `./cg` 替换为 `.\cg.cmd`，将 `./play` 替换为 `.\play.cmd`。
 
 ## 1. 下载并打开项目
 
-打开 [GitHub 仓库](https://github.com/silei-huang/Common_Ground)，在 Releases 中选择所需版本，下载 Source code (zip)，解压到容易找到的位置。和朋友使用同一发行版本。不需要安装 Git。
+优先从[项目下载入口](../../README.md#下载)获取匹配平台和架构的独立发行包，按[发行指南](../operations/distribution.md)校验并解压到新目录。若尚无匹配发行包，可在 Releases 下载对应版本的 Source code (zip)，按[源码安装说明](../operations/deployment.md#首次安装遇到问题)准备开发依赖。两种方式均不要求安装 Git。和朋友使用同一发行版本。
 
 打开终端（macOS 可在 Spotlight 搜索「终端」，Ubuntu 可在应用菜单搜索 Terminal）。输入 `cd `（末尾有一个空格），将解压后的项目文件夹拖入终端，再按回车。如果不能拖入，输入实际文件夹路径并用引号包住。
 
@@ -20,9 +24,9 @@
 ./cg setup
 ```
 
-按终端提示操作。询问是否安装工具时，输入 `y` 表示同意，`n` 表示拒绝，再按回车。等待安装成功结束。
+独立发行包会初始化本地配置和身份，无需安装开发工具。源码安装则会准备依赖并构建组件；询问是否安装工具时，输入 `y` 同意或 `n` 拒绝，再按回车。等待 setup 成功结束。
 
-如果提示找不到 Python、缺少工具或没有执行权限，请看[首次安装遇到问题](../operations/deployment.md#首次安装遇到问题)，解决后重新执行 `./cg setup`。
+源码安装若提示找不到 Python、缺少工具或没有执行权限，请看[首次安装遇到问题](../operations/deployment.md#首次安装遇到问题)，解决后重新执行 `./cg setup`。
 
 ## 3. 开服
 

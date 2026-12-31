@@ -3,7 +3,7 @@ import json,os,subprocess,tempfile
 from pathlib import Path
 Path('artifacts/network-performance').mkdir(parents=True, exist_ok=True)
 root=Path(__file__).resolve().parents[2];output=root/'artifacts/network-performance';output.mkdir(exist_ok=True)
-with tempfile.TemporaryDirectory(prefix='cg-m517-capture-') as tmp:
+with tempfile.TemporaryDirectory(prefix='cg-performance-capture-') as tmp:
  env={**os.environ,'CG_AUDIT_OUTPUT':tmp}
  subprocess.run(['node','docs/network-packet-audit-samples/capture.mjs'],cwd=root,env=env,capture_output=True,text=True,timeout=100,check=True)
  manifest=json.loads((Path(tmp)/'manifest.json').read_text());(output/'scenario-sizes.json').write_text(json.dumps(manifest,ensure_ascii=False,indent=2)+'\n')

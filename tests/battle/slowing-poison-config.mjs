@@ -1,3 +1,4 @@
+import {raceWithTimeout} from '../support/race-timeout.mjs';
 import {flatBattleFixture} from '../support/battle-config.mjs';
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
@@ -23,7 +24,7 @@ delete config.mana_initial;
 delete config.mana_regen_interval;
 const file = join(dir, 'battle.json');
 await writeFile(file, JSON.stringify(config));
-const port = await new Promise(resolve => {
+const port = process.env.CG_TEST_LEASED_PORT ? Number(process.env.CG_TEST_LEASED_PORT) : await new Promise(resolve => {
   const listener = net.createServer().listen(0, '127.0.0.1', () => {
     const value = listener.address().port;
     listener.close(() => resolve(value));
@@ -43,13 +44,10 @@ async function until(fn, label) {
   throw Error(`timeout: ${label}`);
 }
 try {
-  await Promise.race([
-    new Promise((resolve, reject) => {
+  await raceWithTimeout(new Promise((resolve, reject) => {
       server.stdout.on('data', data => { if (String(data).includes('listening')) resolve(); });
       server.once('exit', code => reject(Error(`server exited ${code}`)));
-    }),
-    delay(5000).then(() => { throw Error('startup timeout'); }),
-  ]);
+    }), 5000, ()=>{ throw Error('startup timeout'); });
   socket = new WebSocket(`ws://127.0.0.1:${port}`);
   const frames = [];
   socket.onmessage = event => {

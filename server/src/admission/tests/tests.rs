@@ -287,6 +287,8 @@ fn one_use_code_is_atomic_idempotent_and_respects_revocation() {
 fn code_and_redemption_survive_restart_without_reusing_expired_codes() {
     let dir = std::env::temp_dir().join(format!("cg-code-{:016x}", rand::random::<u64>()));
     std::fs::create_dir(&dir).unwrap();
+    #[cfg(windows)]
+    crate::platform_private::protect_test_directory(&dir).unwrap();
     let path = dir.join("ledger.json");
     let code = [11u8; 32];
     let digest = Sha256::digest(code).into();
@@ -577,6 +579,8 @@ async fn rejected_capacity_does_not_consume_nonce_and_replay_is_rejected() {
 async fn durable_ledger_reopens_and_retains_revocation_and_replay_state() {
     let dir = std::env::temp_dir().join(format!("cg-ledger-{:016x}", rand::random::<u64>()));
     std::fs::create_dir(&dir).unwrap();
+    #[cfg(windows)]
+    crate::platform_private::protect_test_directory(&dir).unwrap();
     let path = dir.join("registry.json");
     let manager = BattleManager::new(
         2,
@@ -640,15 +644,33 @@ async fn durable_ledger_reopens_and_retains_revocation_and_replay_state() {
 async fn ledger_failure_is_fail_closed() {
     let dir = std::env::temp_dir().join(format!("cg-ledger-{:016x}", rand::random::<u64>()));
     std::fs::create_dir(&dir).unwrap();
+    #[cfg(windows)]
+    crate::platform_private::protect_test_directory(&dir).unwrap();
     let path = dir.join("registry.json");
     let ledger = Admission::initialize("S1".into(), &path).unwrap();
+    #[cfg(not(windows))]
     std::fs::remove_dir_all(&dir).unwrap();
+    // The Windows implementation intentionally pins the parent directory.
+    // A non-delete-sharing reader instead forces the actual replacement to
+    // fail, preserving the test's persistence failure and fail-closed contract.
+    #[cfg(windows)]
+    let blocking_file = {
+        use std::os::windows::fs::OpenOptionsExt;
+        std::fs::OpenOptions::new()
+            .read(true)
+            .share_mode(1 | 2) // FILE_SHARE_READ | FILE_SHARE_WRITE; no delete sharing
+            .open(&path)
+            .unwrap()
+    };
     let (reg, _, _) = signed();
     assert!(matches!(
         ledger.approve(reg.clone()),
         Err("ledger_unavailable")
     ));
+    #[cfg(not(windows))]
     std::fs::create_dir(&dir).unwrap();
+    #[cfg(windows)]
+    drop(blocking_file);
     assert!(matches!(ledger.approve(reg), Err("ledger_unavailable")));
     drop(ledger);
     std::fs::remove_dir_all(dir).unwrap();
@@ -657,6 +679,8 @@ async fn ledger_failure_is_fail_closed() {
 async fn restart_rejects_old_request_and_tampered_registration() {
     let dir = std::env::temp_dir().join(format!("cg-ledger-{:016x}", rand::random::<u64>()));
     std::fs::create_dir(&dir).unwrap();
+    #[cfg(windows)]
+    crate::platform_private::protect_test_directory(&dir).unwrap();
     let path = dir.join("registry.json");
     let net = NetworkConfig {
         per_player_queue: 8,
@@ -698,6 +722,8 @@ fn opening_group_writable_ledger_fails_closed() {
     use std::os::unix::fs::PermissionsExt;
     let dir = std::env::temp_dir().join(format!("cg-ledger-{:016x}", rand::random::<u64>()));
     std::fs::create_dir(&dir).unwrap();
+    #[cfg(windows)]
+    crate::platform_private::protect_test_directory(&dir).unwrap();
     let path = dir.join("registry.json");
     let ledger = Admission::initialize("S1".into(), &path).unwrap();
     drop(ledger);

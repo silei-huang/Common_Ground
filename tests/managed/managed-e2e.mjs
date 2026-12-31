@@ -1,7 +1,9 @@
+import {protectPrivate} from '../support/private-fixture.mjs';
+import {raceWithTimeout} from '../support/race-timeout.mjs';
 import {flatBattleFixture} from '../support/battle-config.mjs';
 import assert from 'node:assert/strict';
 import {createPrivateKey,createPublicKey,createHash,sign,randomBytes} from 'node:crypto';
-import {spawn,execFileSync} from 'node:child_process';
+import {spawn,execFileSync} from '../support/process.mjs';
 import {mkdtemp,writeFile,readFile,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
@@ -14,19 +16,21 @@ import {toScreen,validateCalibration} from '../../client/src/projection.ts';
 import {worldToView} from '../../client/src/viewpoint.ts';
 import {teammateHudRect} from '../../client/src/hud.ts';
 
-const dir=await mkdtemp(join(tmpdir(),'cg-duo-'));
+const dir=await mkdtemp(join(tmpdir(),'cg-duo-'));protectPrivate(dir);
 const rescueScenario=process.env.CG_M64_RESCUE==='1',terminalScenario=process.env.CG_M64_TERMINAL==='1',autoScenario=process.env.CG_M68_DUO_AUTO==='1';let battleConfig;
 if(rescueScenario||terminalScenario||autoScenario){const cfg=flatBattleFixture(JSON.parse(await readFile('server/config/battle.json','utf8')));cfg.battle_seed=7;if(rescueScenario||terminalScenario)cfg.player_attack_range=1;cfg.mana_initial=10;if(rescueScenario){cfg.player_max_health=100;cfg.duo.rescue_seconds=process.env.CG_M66_INTERRUPT==='1'?4:2;}if(terminalScenario){cfg.duo.sudden_death_start=2;cfg.sudden_death_initial_ratio=2;}if(autoScenario){cfg.companion_initial_cooldown=.2;cfg.companion_next_cooldown=.2;}battleConfig=join(dir,'battle.json');await writeFile(battleConfig,JSON.stringify(cfg));}
 const bin='server/target/debug/common-ground-server', ledger=join(dir,'ledger.json');
 const manage='a'.repeat(64),battle='b'.repeat(64),mf=join(dir,'manage'),bf=join(dir,'battle');
-await writeFile(mf,manage,{mode:0o600});await writeFile(bf,battle,{mode:0o600});
+await writeFile(mf,manage,{mode:0o600});await writeFile(bf,battle,{mode:0o600});protectPrivate(mf,bf);
 const key=()=>createPrivateKey({key:Buffer.concat([Buffer.from('302e020100300506032b657004220420','hex'),randomBytes(32)]),format:'der',type:'pkcs8'});
 const pub=k=>createPublicKey(k).export({type:'spki',format:'der'}).subarray(-32),sig=(k,m)=>[...sign(null,m,k)];
 const pairs=Array.from({length:4},(_,i)=>({id:`pair-${i}`,a:key(),b:key()}));
 execFileSync(bin,['auth-init','S1',ledger]);
 for(const p of pairs){const ap=pub(p.a),bp=pub(p.b),message=registrationMessage({pairId:p.id,serverId:'S1',version:1,a:ap,b:bp});const f=join(dir,`${p.id}.json`);await writeFile(f,JSON.stringify({pair_id:p.id,server_id:'S1',a_public:[...ap],b_public:[...bp],version:1,a_signature:sig(p.a,message),b_signature:sig(p.b,message)}),{mode:0o600});execFileSync(bin,['auth-approve','S1',ledger,f]);}
 const port=await new Promise(r=>{const s=net.createServer().listen(0,'127.0.0.1',()=>{const p=s.address().port;s.close(()=>r(p));});});
-const child=spawn(bin,[],{env:{...process.env,...(battleConfig?{CG_BATTLE_CONFIG:battleConfig}:{}),CG_SERVER_MODE:'managed',CG_MANAGED_SERVER_ID:'S1',CG_MANAGED_ADMIN_SOCKET:join(dir,'admin.sock'),CG_MANAGED_AUTH_LEDGER:ledger,CG_MANAGED_MANAGEMENT_SECRET_FILE:mf,CG_MANAGED_BATTLE_SECRET_FILE:bf,CG_MANAGED_BIND:`127.0.0.1:${port}`,CG_MANAGED_CAPACITY:'3'},stdio:['ignore','pipe','pipe']});
+const adminPort=await new Promise(r=>{const s=net.createServer().listen(0,'127.0.0.1',()=>{const p=s.address().port;s.close(()=>r(p));});});
+const adminEnv=process.platform==='win32'?{CG_MANAGED_ADMIN_TCP_PORT:String(adminPort),CG_MANAGED_ADMIN_INSTANCE:randomBytes(16).toString('hex'),CG_MANAGED_ADMIN_CREDENTIAL:randomBytes(32).toString('hex')}:{ };
+const child=spawn(bin,[],{env:{...process.env,...adminEnv,...(battleConfig?{CG_BATTLE_CONFIG:battleConfig}:{}),CG_SERVER_MODE:'managed',CG_MANAGED_SERVER_ID:'S1',CG_MANAGED_ADMIN_SOCKET:join(dir,'admin.sock'),CG_MANAGED_AUTH_LEDGER:ledger,CG_MANAGED_MANAGEMENT_SECRET_FILE:mf,CG_MANAGED_BATTLE_SECRET_FILE:bf,CG_MANAGED_BIND:`127.0.0.1:${port}`,CG_MANAGED_CAPACITY:'3'},stdio:['ignore','pipe','pipe']});
 let stderr='',browser;child.stderr.on('data',v=>stderr+=v);const sockets=[],extra=[];
 async function freePort(){return await new Promise(r=>{const s=net.createServer().listen(0,'127.0.0.1',()=>{const p=s.address().port;s.close(()=>r(p));});});}
 function launch(program,args,env){const p=spawn(program,args,{env:{...process.env,...env},stdio:['ignore','pipe','pipe']});p.stderr.on('data',v=>stderr+=v);extra.push(p);return p;}
@@ -34,7 +38,7 @@ async function api(port,path,token,body){const response=await fetch(`http://127.
 function packet(ws){return new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error('packet timeout')),5000);ws.addEventListener('message',e=>{clearTimeout(timer);resolve(JSON.parse(e.data));},{once:true});});}
 async function connect(role,secret){const ws=new WebSocket(`ws://127.0.0.1:${port}`);sockets.push(ws);ws.frames=[];ws.addEventListener('message',e=>{const m=JSON.parse(e.data);if(m.type==='snapshot'){ws.frames.push(m);ws.send(JSON.stringify({type:'ack',seq:m.seq,token:m.ack_token}));}});await new Promise((r,j)=>{ws.onopen=r;ws.onerror=j});ws.send(JSON.stringify({type:'gateway_auth',role,secret}));return ws;}
 try{
- await Promise.race([new Promise((r,j)=>{child.stdout.once('data',r);child.once('exit',c=>j(Error(`server exited ${c}: ${stderr}`)));}),delay(5000).then(()=>{throw Error(`startup: ${stderr}`);})]);
+ await raceWithTimeout(new Promise((r,j)=>{child.stdout.once('data',r);child.once('exit',c=>j(Error(`server exited ${c}: ${stderr}`)));}), 5000, ()=>{throw Error(`startup: ${stderr}`);});
  const loadouts=pairs.map((_,i)=>({cards:['disarming','spell_copy','circling_birds','biting_cat','random_lightning','flying_broomstick','exploding_sand','speed_increasing_spell'].map(kind=>({kind,level:18})),companions:[],echo:process.env.CG_M71_ECHO&&i===0?process.env.CG_M71_ECHO:process.env.CG_M71_TWINS==='1'&&i===0?'six_companion_carrier':i%2?'cheap_spell_caster':'expensive_spell_caster'}));
  const now=Math.floor(Date.now()/1000),apps=pairs.map((p,i)=>{const hash=createHash('sha256').update(JSON.stringify(loadouts[i])).digest(),nonce=randomBytes(32);const fields={serverId:'S1',roomId:'duo-room',requestId:'duo-request',slot:i+1,pairId:p.id,configHash:hash,nonce,issuedAt:BigInt(now),expiresAt:BigInt(now+60)};const message=applicationMessage(fields),asig=sig(p.a,message);return {server_id:'S1',room_id:'duo-room',request_id:'duo-request',player_slot:i+1,pair_id:p.id,config_hash:[...hash],nonce:[...nonce],issued_at:now,expires_at:now+60,a_signature:asig,b_signature:sig(p.b,controllerMessage(message,Buffer.from(asig)))};});
  const control=await connect('management',manage),reply=packet(control);control.send(JSON.stringify({type:'admit_duo',loadouts,applications:apps}));const admission=await reply;assert.equal(admission.type,'battle_admitted',JSON.stringify(admission));assert.equal(admission.tickets.length,4);
@@ -52,17 +56,18 @@ try{
  const replay=await connect('battle',battle),p=packet(replay);replay.send(JSON.stringify({type:'join_battle',battle_id:admission.battle_id,player_slot:1,ticket:admission.tickets[0]}));assert.equal((await p).message,'unauthorized_or_invalid');
  const infoWs=await connect('management',manage),infoReply=packet(infoWs);infoWs.send(JSON.stringify({type:'server_info'}));const info=await infoReply;
  const [sgPort,managementPort,controllerPort,cgPort]=await Promise.all([freePort(),freePort(),freePort(),freePort()]);
- const access='c'.repeat(64),gateway='d'.repeat(64),admin='e'.repeat(64);for(const [name,value] of [['access',access],['gateway',gateway],['admin',admin]])await writeFile(join(dir,name),value,{mode:0o600});
- const pairConfig={};for(const pair of pairs){const f=join(dir,`${pair.id}.key`);await writeFile(f,pair.b.export({type:'pkcs8',format:'der'}).subarray(-32),{mode:0o600});pairConfig[pair.id]={a_public:pub(pair.a).toString('hex'),b_private_file:f,server_id:'S1',enabled:true};}
+ const access='c'.repeat(64),gateway='d'.repeat(64),admin='e'.repeat(64);for(const [name,value] of [['access',access],['gateway',gateway],['admin',admin]])await writeFile(join(dir,name),value,{mode:0o600});protectPrivate(...['access','gateway','admin'].map(n=>join(dir,n)));
+ const pairConfig={};for(const pair of pairs){const f=join(dir,`${pair.id}.key`);await writeFile(f,pair.b.export({type:'pkcs8',format:'der'}).subarray(-32),{mode:0o600});protectPrivate(f);pairConfig[pair.id]={a_public:pub(pair.a).toString('hex'),b_private_file:f,server_id:'S1',enabled:true};}
  await writeFile(join(dir,'controller-state'),JSON.stringify({schema:1,disabled:{}}),{mode:0o600});
  await writeFile(join(dir,'controller.json'),JSON.stringify({controller_gateway_secret_file:join(dir,'gateway'),controller_admin_secret_file:join(dir,'admin'),controller_state_file:join(dir,'controller-state'),servers:{S1:{management_url:`ws://127.0.0.1:${managementPort}/management`,management_access_file:join(dir,'access'),battle_url:`ws://127.0.0.1:${sgPort}/battle`}},pairs:pairConfig}),{mode:0o600});
+ protectPrivate(join(dir,'controller-state'),join(dir,'controller.json'));
  const python=process.env.CG_TEST_PYTHON??'controller/.venv/bin/python';
  launch(python,['gateway/server_gateway.py'],{CG_GATEWAY_SERVER_HOST:'127.0.0.1',CG_GATEWAY_SERVER_PORT:String(port),CG_GATEWAY_BIND_PORT:String(sgPort),CG_GATEWAY_MANAGEMENT_PORT:String(managementPort),CG_GATEWAY_MANAGEMENT_SECRET_FILE:mf,CG_GATEWAY_BATTLE_SECRET_FILE:bf,CG_GATEWAY_MANAGEMENT_ACCESS_FILE:join(dir,'access')});
  launch(python,['controller/main.py'],{CG_CONTROLLER_CONFIG:join(dir,'controller.json'),CG_CONTROLLER_BIND_PORT:String(controllerPort)});
  launch(python,['gateway/controller_gateway.py'],{CG_CONTROLLER_GATEWAY_SECRET_FILE:join(dir,'gateway'),CG_CONTROLLER_GATEWAY_UPSTREAM:`http://127.0.0.1:${controllerPort}`,CG_CONTROLLER_GATEWAY_PORT:String(cgPort)});
  let ready=false;for(let i=0;i<100;i++){try{const probe=await fetch(`http://127.0.0.1:${cgPort}/rooms`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({server_id:'invalid'})});if(probe.status===400){ready=true;break;}}catch{}await delay(50);}assert(ready,stderr);
  const room=await api(cgPort,'/rooms',null,{mode:'duo',automatic:true}),members=[room];const initialSeats=await api(cgPort,`/rooms/${room.room_id}/seats`);assert.deepEqual(initialSeats.occupied,[true,false,false,false]);assert.equal(initialSeats.mode,'duo');for(let i=1;i<4;i++)members.push(await api(cgPort,`/rooms/${room.room_id}/join`,null,{}));assert.deepEqual((await api(cgPort,`/rooms/${room.room_id}/seats`)).occupied,[true,true,true,true]);
- for(let i=0;i<4;i++){await api(cgPort,`/rooms/${room.room_id}/intent`,members[i].token,{server_id:'S1',pair_id:pairs[i].id});await api(cgPort,`/rooms/${room.room_id}/prepare`,members[i].token,{loadout:loadouts[i],software_version:"0.1.0",definitions_hash:info.config_hash});}
+ for(let i=0;i<4;i++){await api(cgPort,`/rooms/${room.room_id}/intent`,members[i].token,{server_id:'S1',pair_id:pairs[i].id});await api(cgPort,`/rooms/${room.room_id}/prepare`,members[i].token,{loadout:loadouts[i],software_version:"0.2.0",definitions_hash:info.config_hash});}
  for(let i=0;i<4;i++){let state;for(let n=0;n<100;n++){state=await api(cgPort,`/rooms/${room.room_id}`,members[i].token);if(state.challenge)break;await delay(30);}assert(state.challenge,`missing challenge ${i}: ${JSON.stringify(state)} ${stderr}`);const c=state.challenge,nonce=randomBytes(32),issued=Math.floor(Date.now()/1000),msg=applicationMessage({serverId:c.server_id,roomId:c.room_id,requestId:c.request_id,slot:c.player_slot,pairId:c.pair_id,configHash:Buffer.from(c.config_hash),nonce,issuedAt:BigInt(issued),expiresAt:BigInt(issued+60)});await api(cgPort,`/rooms/${room.room_id}/sign`,members[i].token,{server_id:c.server_id,room_id:c.room_id,request_id:c.request_id,player_slot:c.player_slot,pair_id:c.pair_id,config_hash:c.config_hash,nonce:[...nonce],issued_at:issued,expires_at:issued+60,a_signature:sig(pairs[i].a,msg)});}
  const formal=[],entries=[];for(let i=0;i<4;i++){const e=await api(cgPort,`/rooms/${room.room_id}/entry`,members[i].token);entries.push(e);const ws=new WebSocket(e.battle_url);sockets.push(ws);ws.frames=[];ws.onmessage=ev=>{const frame=JSON.parse(ev.data);if(frame.type==='welcome')ws.resume=frame.resume_token;if(frame.type==='snapshot'){ws.frames.push(frame);ws.send(JSON.stringify({type:'ack',seq:frame.seq,token:frame.ack_token}));}};await new Promise((resolve,reject)=>{ws.onopen=resolve;ws.onerror=reject;});ws.send(JSON.stringify({type:'join_battle',battle_id:e.battle_id,player_slot:e.player_slot,ticket:e.ticket}));formal.push(ws);}
  await delay(300);for(const ws of formal)assert(ws.frames.some(f=>f.tick>0&&f.mode==='duo'&&isSnapshot(f)),'formal four-player snapshot missing');

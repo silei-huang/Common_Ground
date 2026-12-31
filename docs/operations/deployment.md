@@ -4,9 +4,11 @@
 
 ## 首次安装遇到问题
 
-首次安装需要 Python（含 venv/pip）、Rust/Cargo、C 编译器和 Node.js/npm。当前 CI 使用 Python 3.11 和 Node.js 22。先确认 `python3 --version` 可运行；macOS 可使用 [Python 官方安装包](https://www.python.org/downloads/macos/)，Ubuntu 可执行 `sudo apt-get update` 和 `sudo apt-get install python3 python3-venv python3-pip`。输入系统密码时终端通常不会显示字符。
+独立发行包无需安装开发工具，使用方法见[发行指南](distribution.md)。以下工具要求仅适用于源码安装。
 
-`./cg setup` 会检查必需工具并按提示安装；自动安装依赖已有 Homebrew 或 apt-get。macOS 缺少 Homebrew 时参考 [Homebrew 安装说明](https://brew.sh/)，C 编译器可通过 `xcode-select --install` 安装。拒绝必需工具会停止安装。Git 和 cloudflared 为可选工具，不应仅凭 setup 成功判断它们已经安装。
+源码首次安装需要 Python（含 venv/pip）、Rust/Cargo、C 编译器和 Node.js/npm。当前 CI 使用 Python 3.11 和 Node.js 22。先确认 `python3 --version` 可运行；macOS 可使用 [Python 官方安装包](https://www.python.org/downloads/macos/)，Ubuntu 可执行 `sudo apt-get update` 和 `sudo apt-get install python3 python3-venv python3-pip`。输入系统密码时终端通常不会显示字符。
+
+源码安装的 `./cg setup` 会检查必需工具并按提示安装；自动安装依赖已有 Homebrew 或 apt-get。macOS 缺少 Homebrew 时参考 [Homebrew 安装说明](https://brew.sh/)，C 编译器可通过 `xcode-select --install` 安装。拒绝必需工具会停止安装。Git 和 cloudflared 为可选工具，不应仅凭 setup 成功判断它们已经安装。
 
 ZIP 解压后若提示 Permission denied，在项目目录执行 `chmod +x cg cg-public play cg-server cg-controller cg-web`，再重试。
 
@@ -14,7 +16,7 @@ ZIP 解压后若提示 Permission denied，在项目目录执行 `chmod +x cg cg
 
 也可通过 Git 下载源码：`git clone https://github.com/silei-huang/Common_Ground.git`，再执行 `cd Common_Ground`。默认获取当前分支，不一定是正式发行版本；仓库 Code → Download ZIP 同样如此。指定版本优先使用对应 Release 的源码 ZIP。
 
-更新前停止所有服务并备份运行数据及身份（默认 `~/.common-ground`）。ZIP 安装可下载新版到新目录，再执行 `./cg setup`；Git 安装的更新条件见[管理命令参考](cli-reference.md)。更新后重新开服并发送新地址。若 `./play` 启动失败，可停止后改用 `./cg-public` 查看详细信息，不要同时运行两个入口。
+更新前停止所有服务并备份运行数据及身份（默认 `~/.common-ground`）。独立发行包应下载新版匹配平台的发行包并解压到新目录，保留已备份的数据及身份，按新版本说明初始化或复用兼容配置；不得使用 `update` 更新发行包。源码 ZIP 安装可下载新版到新目录，再执行 `./cg setup`；Git 安装的更新条件见[管理命令参考](cli-reference.md)。更新后重新开服并发送新地址。若 `./play` 启动失败，可停止后改用 `./cg-public` 查看详细信息，不要同时运行两个入口。
 
 ## 联合服务与端口
 
@@ -33,7 +35,7 @@ ZIP 解压后若提示 Permission denied，在项目目录执行 `chmod +x cg cg
 
 完整命令见[管理命令参考](cli-reference.md)。
 
-标准联合启动使用默认 Cargo debug 构建目录。不要设置其他 `CARGO_TARGET_DIR`；macOS 上数据目录过深可能触及 Unix Socket 路径限制。
+源码联合启动使用默认 Cargo debug 构建目录，不要设置其他 `CARGO_TARGET_DIR`。独立发行包使用内置服务器二进制文件；macOS 上数据目录过深可能触及 Unix Socket 路径限制。
 
 ## 授权管理
 

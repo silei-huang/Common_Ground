@@ -1,17 +1,17 @@
-"""G2 management smoke tests; no network downloads or live project data."""
+"""Management smoke tests; no network downloads or live project data."""
 import json,os,subprocess,sys,tempfile,time,unittest
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[2]
-class G2CLI(unittest.TestCase):
+class ManagementCLI(unittest.TestCase):
     def setUp(self):
-        self.temp=tempfile.TemporaryDirectory(prefix='cg-g2-')
+        self.temp=tempfile.TemporaryDirectory(prefix='cg-management-cli-')
         self.addCleanup(self.temp.cleanup)
         self.env={**os.environ,'HOME':self.temp.name}
     def run_cli(self,name,*args,check=True):
         return subprocess.run(["/bin/sh",str(ROOT/name),*args],cwd=ROOT,env=self.env,text=True,capture_output=True,check=check,timeout=10)
     def test_versions(self):
         for name in ('cg','cg-server','cg-controller','cg-web'):
-            self.assertIn('0.1.0',self.run_cli(name,'version').stdout)
+            self.assertIn('0.2.0',self.run_cli(name,'version').stdout)
     def test_web_configuration(self):
         self.run_cli('cg-web','configure','--port','19461','--controller-url','http://localhost:19462')
         report=json.loads(self.run_cli('cg-web','inspect','--json').stdout)

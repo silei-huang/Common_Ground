@@ -1,4 +1,4 @@
-// Real local deployment supplied by g4_authorization.py; only fault injection is mocked.
+// Real local deployment supplied by authorization_flow.py; only fault injection is mocked.
 import assert from 'node:assert/strict';
 import { chromium } from '../browser-dependency.mjs';
 import { setTimeout as delay } from 'node:timers/promises';

@@ -1,11 +1,23 @@
 """Local joint supervisor. Domain supervisors and authorization stores remain separate."""
-import argparse, asyncio, collections, errno, fcntl, ipaddress, json, os, queue, re, select, signal, socket, stat, subprocess, sys, tempfile, threading, time
+import argparse, asyncio, collections, errno, ipaddress, json, os, queue, re, secrets, select, signal, socket, stat, subprocess, sys, tempfile, threading, time
+from contextlib import ExitStack
 from pathlib import Path
+from file_lock import lock_exclusive_nonblocking
+from console_io import ConsoleInput
 from startup_timing import mark
+from public_gate import inherited_gate, wait_gate
+from runtime_paths import management_command
 from urllib.parse import urlsplit
 ROOT=Path(__file__).resolve().parent.parent
+sys.path.insert(0,str(ROOT))
+from domain_process import remove_owned_endpoint, _record, request as domain_request
+from local_ipc import client_request, server_request
+from platform_support.secure_files import close_private_lock, create_private_file, ensure_private_directory, make_private_directory, open_private_lock, publish_private_file, read_private_file, replace_private_file, write_private_file
+from platform_support.lifecycle import lifecycle_gates
 
 from domain_display import display_label, aligned
+
+def private_json(path):return json.loads(read_private_file(path,16*1024*1024))
 
 CONSOLE_HELP = """管理命令
   申请审批
@@ -44,9 +56,9 @@ def inspect_deployment(root):
     except ValueError:
         if not verified_stopped(root,OSError(errno.ENOENT,'inspect')):raise ValueError('无法确认联合服务是否停止')
         running=False
-    joint=json.loads((root/'joint.json').read_text());server=json.loads((root/'server/start.json').read_text());controller=json.loads((root/'controller/start.json').read_text())
+    joint=private_json((root/'joint.json'));server=private_json((root/'server/start.json'));controller=private_json((root/'controller/start.json'))
     battle=joint.get('battle_url')
-    if battle is None:battle=json.loads((root/'controller/controller.json').read_text())['servers'][server['server_id']]['battle_url']
+    if battle is None:battle=private_json((root/'controller/controller.json'))['servers'][server['server_id']]['battle_url']
     return {'initialized':True,'running':running,'ports':{'server':server['server_port'],'controller':controller['controller_port'],'management_gateway':server.get('management_gateway_port',server['gateway_port']+2),'controller_gateway':controller['gateway_port'],'battle_gateway':server['gateway_port'],'web':joint['web_port']},'public_urls':{'controller':joint.get('controller_url'),'battle':battle,'web':joint.get('web_url')}}
 
 def update_deployment(root,controller_url,battle_url,web_url=None):
@@ -57,17 +69,20 @@ def update_deployment(root,controller_url,battle_url,web_url=None):
     if web_url and urlsplit(web_url).scheme=='https' and urlsplit(controller_url).scheme!='https':raise ValueError('HTTPS 网页客户端 必须使用 HTTPS 控制端地址')
     joint_path=root/'joint.json'
     if not joint_path.is_file():raise ValueError('尚未完成联合初始化，请先执行 setup')
-    joint=json.loads(joint_path.read_text());server=json.loads((root/'server/start.json').read_text());control=json.loads((root/'controller/controller.json').read_text())
+    joint=private_json(joint_path);server=private_json((root/'server/start.json'));control=private_json((root/'controller/controller.json'))
     if not isinstance(joint,dict) or server['server_id'] not in control['servers']:raise ValueError('联合配置与本地 服务器 身份不一致')
     locks=[]
     try:
         # Hold all existing domain locks throughout the single atomic configuration replacement.
         for path in (root/'joint.sock.lock',Path(str(control['controller_state_file'])+'.lock'),Path(str(server['ledger'])+'.lock')):
-            fd=os.open(path,os.O_RDWR|os.O_CREAT|getattr(os,'O_NOFOLLOW',0),0o600);locks.append(fd)
-            info=os.fstat(fd)
-            if not stat.S_ISREG(info.st_mode) or info.st_uid!=os.geteuid() or info.st_mode&0o077:raise ValueError('服务锁不可信，未更改配置')
-            try:fcntl.flock(fd,fcntl.LOCK_EX|fcntl.LOCK_NB)
+            fd,guard=open_private_lock(path);locks.append((fd,guard))
+            try:lock_exclusive_nonblocking(fd)
             except OSError:raise ValueError('联合服务或独立服务仍在运行，请先自行停止后更新')
+        if os.path.lexists(root/'joint.endpoint'):
+            port,instance,secret=_record(root/'joint.endpoint')
+            try:client_request(port,instance,secret,b'status',timeout=1)
+            except ConnectionRefusedError:pass
+            else:raise ValueError('联合管理端点状态不明，未更改配置')
         if (root/'joint.sock').exists():
             info=os.lstat(root/'joint.sock')
             if not stat.S_ISSOCK(info.st_mode) or info.st_uid!=os.geteuid():raise ValueError('联合管理端点不可信，未更改配置')
@@ -77,24 +92,24 @@ def update_deployment(root,controller_url,battle_url,web_url=None):
             if result!=errno.ECONNREFUSED:raise ValueError('联合管理端点状态不明，未更改配置')
         old=joint.get('battle_url',control['servers'][server['server_id']]['battle_url'])
         joint.update(controller_url=controller_url,battle_url=battle_url,web_url=web_url)
-        fd,tmp=tempfile.mkstemp(prefix='.joint-',dir=root)
+        tmp=root/('.joint-'+secrets.token_hex(16)+'.tmp');created=False
         try:
-            os.fchmod(fd,0o600)
-            with os.fdopen(fd,'w') as f:json.dump(joint,f,ensure_ascii=False,indent=2);f.flush();os.fsync(f.fileno())
-            os.replace(tmp,joint_path)
-            dfd=os.open(root,os.O_RDONLY)
-            try:os.fsync(dfd)
-            finally:os.close(dfd)
+            write_private_file(tmp,json.dumps(joint,ensure_ascii=False,indent=2).encode('utf8'));created=True
+            replace_private_file(tmp,joint_path);created=False
         finally:
-            if os.path.exists(tmp):os.unlink(tmp)
+            if created:tmp.unlink(missing_ok=True)
         print('公网地址已原子更新；服务身份、密钥及授权账本保持不变。')
         if old!=battle_url:print('战斗 地址已变化：旧授权包绑定旧地址，需在新入口重新申请授权；旧授权不会自动撤销。')
     finally:
-        for fd in reversed(locks):os.close(fd)
+        for fd,guard in reversed(locks):close_private_lock(fd,guard)
 
 def root_path(value):return Path(value or (Path.home()/'.common-ground')).expanduser().absolute()
-def call(*args):return subprocess.run([str(ROOT/args[0]),*map(str,args[1:])],cwd=ROOT,check=True)
+def call(*args):return subprocess.run([*management_command(args[0]),*map(str,args[1:])],cwd=ROOT,check=True)
 def setup(root,args):
+    with lifecycle_gates([root]):
+        return _setup(root,args)
+
+def _setup(root,args):
     if args.battle_url:args.battle_url=public_url(args.battle_url,True)
     if args.web_url:args.web_url=public_url(args.web_url)
     if args.web_url and urlsplit(args.web_url).scheme=='https' and (not args.controller_url or urlsplit(args.controller_url).scheme!='https'):raise ValueError('HTTPS 网页客户端 必须使用 HTTPS 控制端地址')
@@ -104,9 +119,9 @@ def setup(root,args):
         if args.controller_url or args.battle_url or args.web_url:raise ValueError('已有数据目录未更改；请使用 configure --controller-url ... --battle-url ... 更新公网地址')
         if all((root/p).is_file() for p in ('joint.json','server/start.json','controller/start.json')):
             try:
-                joint=json.loads((root/'joint.json').read_text())
-                server=json.loads((root/'server/start.json').read_text())
-                controller=json.loads((root/'controller/start.json').read_text())
+                joint=private_json((root/'joint.json'))
+                server=private_json((root/'server/start.json'))
+                controller=private_json((root/'controller/start.json'))
                 if not isinstance(joint,dict) or type(joint.get('web_port')) is not int or not 1<=joint['web_port']<=65535 or not isinstance(server,dict) or not isinstance(controller,dict):raise ValueError('invalid configuration')
             except (OSError,ValueError,TypeError):raise ValueError('现有联合配置无效，不会覆盖；请检查或运行 ./cg dev-reset 查看受控重建范围')
             for option,actual in [('server-port',server.get('server_port')),('server-gateway-port',server.get('gateway_port')),('controller-port',controller.get('controller_port')),('controller-gateway-port',controller.get('gateway_port')),('web-port',joint.get('web_port')),('management-gateway-port',server.get('management_gateway_port',server.get('gateway_port',9004)+2)),('web-host',joint.get('web_host','127.0.0.1')),('server-gateway-host',server.get('gateway_host','127.0.0.1')),('controller-gateway-host',controller.get('gateway_host','127.0.0.1'))]:
@@ -127,9 +142,8 @@ def setup(root,args):
     os.environ['CG_SETUP_PREPARED']='1'
     call('cg-server','setup','--data-dir',root/'server','--yes','--server-port',args.server_port,'--gateway-port',args.server_gateway_port,'--gateway-host',args.server_gateway_host or '127.0.0.1','--management-gateway-port',management_port,'--battle-url',args.battle_url or f'ws://localhost:{args.server_gateway_port}/battle','--management-url',f'ws://{management_host}:{management_port}/management')
     call('cg-controller','setup','--data-dir',root/'controller','--server-link',root/'server/controller-link.private.json','--yes','--controller-port',args.controller_port,'--gateway-port',args.controller_gateway_port,'--gateway-host',args.controller_gateway_host or '127.0.0.1')
-    fd=os.open(root/'joint.json',os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)
-    with os.fdopen(fd,'w') as f:json.dump({'web_port':args.web_port,'web_host':args.web_host or '127.0.0.1','controller_url':args.controller_url or f'http://127.0.0.1:{args.controller_gateway_port}','battle_url':args.battle_url or f'ws://localhost:{args.server_gateway_port}/battle','web_url':args.web_url or f'http://localhost:{args.web_port}'},f)
-    print('同机设置完成；开发 网页客户端 资源请先执行 npm --prefix client run build。',flush=True)
+    create_private_file(root/'joint.json',json.dumps({'web_port':args.web_port,'web_host':args.web_host or '127.0.0.1','controller_url':args.controller_url or f'http://127.0.0.1:{args.controller_gateway_port}','battle_url':args.battle_url or f'ws://localhost:{args.server_gateway_port}/battle','web_url':args.web_url or f'http://localhost:{args.web_port}'}).encode('utf8'))
+    print('同机设置完成。' if os.environ.get('CG_DISTRIBUTION')=='1' else '同机设置完成；开发 网页客户端 资源请先执行 npm --prefix client run build。',flush=True)
 
 async def probe_server_gateways(public_host, public_port, management_port, secret):
     """Probe the isolated routes independently, including authenticated management."""
@@ -154,47 +168,58 @@ def run(root,args):
     mark("joint.begin")
     require_builds('server','controller','web')
     mark("joint.build_verified")
-    server=root/'server';controller=root/'controller';sockpath=root/'joint.sock'
+    server=root/'server';controller=root/'controller';sockpath=root/'joint.endpoint';legacy_sockpath=root/'joint.sock'
     if not (server/'start.json').is_file() or not (controller/'start.json').is_file():raise ValueError('尚未完成同机设置，请运行 ./cg setup')
     if not (ROOT/'client/dist/index.html').is_file():raise ValueError('网页客户端 构建不存在，请先运行 npm --prefix client run build')
     if not (root/'joint.json').is_file():raise ValueError('发现旧版配置但缺少联合配置。请运行 ./cg dev-reset 查看并确认隔离，再运行 ./cg setup；现有数据不会自动删除')
-    joint=json.loads((root/'joint.json').read_text());web_port=joint['web_port'];web_host=args.web_host or joint.get('web_host','127.0.0.1')
+    joint=private_json((root/'joint.json'));web_port=joint['web_port'];web_host=args.web_host or joint.get('web_host','127.0.0.1')
     controller_url=args.controller_url or joint.get('controller_url')
-    server_start=json.loads((server/'start.json').read_text());s_host=args.server_gateway_host or server_start.get('gateway_host','127.0.0.1');management_port=args.management_gateway_port or server_start.get('management_gateway_port',server_start['gateway_port']+2)
-    c_host=args.controller_gateway_host or json.loads((controller/'start.json').read_text()).get('gateway_host','127.0.0.1')
-    battle_url=joint.get('battle_url') or json.loads((controller/'controller.json').read_text())['servers'][server_start['server_id']]['battle_url']
+    server_start=private_json((server/'start.json'));s_host=args.server_gateway_host or server_start.get('gateway_host','127.0.0.1');management_port=args.management_gateway_port or server_start.get('management_gateway_port',server_start['gateway_port']+2)
+    c_host=args.controller_gateway_host or private_json((controller/'start.json')).get('gateway_host','127.0.0.1')
+    battle_url=joint.get('battle_url') or private_json((controller/'controller.json'))['servers'][server_start['server_id']]['battle_url']
     public_url(battle_url,True)
     if controller_url:public_url(controller_url)
     def probe_host(host):return '127.0.0.1' if host=='0.0.0.0' else ('[::1]' if host=='::' else ('['+host+']' if ':' in host and not host.startswith('[') else host))
     lockpath=root/'joint.sock.lock'
-    if sockpath.exists() and not lockpath.exists():raise ValueError('联合套接字缺少可验证的锁；请检查所属进程和路径，不会自动删除')
-    lockfd=os.open(lockpath,os.O_RDWR|os.O_CREAT|getattr(os,'O_NOFOLLOW',0),0o600)
-    try:fcntl.flock(lockfd,fcntl.LOCK_EX|fcntl.LOCK_NB)
-    except OSError:os.close(lockfd);raise ValueError('联合服务正在运行或管理锁被占用')
+    if (os.path.lexists(sockpath) or os.path.lexists(legacy_sockpath)) and not lockpath.exists():raise ValueError('联合端点缺少可验证的锁；请检查所属进程和路径，不会自动删除')
+    ensure_private_directory(root)
+    lockfd,lockguard=open_private_lock(lockpath)
+    try:lock_exclusive_nonblocking(lockfd)
+    except OSError:close_private_lock(lockfd,lockguard);raise ValueError('联合服务正在运行或管理锁被占用')
     try:
-        info=os.lstat(lockpath)
-        if not stat.S_ISREG(info.st_mode) or info.st_uid!=os.geteuid() or info.st_mode&0o077:raise ValueError('联合管理锁不可信')
         # configure holds the same lock; load the effective pair only after acquiring it.
-        joint=json.loads((root/'joint.json').read_text());web_port=joint['web_port'];web_host=args.web_host or joint.get('web_host','127.0.0.1')
+        joint=private_json((root/'joint.json'));web_port=joint['web_port'];web_host=args.web_host or joint.get('web_host','127.0.0.1')
         controller_url=args.controller_url or joint.get('controller_url')
-        battle_url=joint.get('battle_url') or json.loads((controller/'controller.json').read_text())['servers'][server_start['server_id']]['battle_url']
+        battle_url=joint.get('battle_url') or private_json((controller/'controller.json'))['servers'][server_start['server_id']]['battle_url']
         public_url(battle_url,True)
         if controller_url:public_url(controller_url)
-        try:info=os.lstat(sockpath)
+        try:info=os.lstat(legacy_sockpath)
         except FileNotFoundError:info=None
         if info:
+            if os.name=='nt':raise ValueError('存在未知旧管理端点，请人工检查')
             if not stat.S_ISSOCK(info.st_mode) or info.st_uid!=os.geteuid():raise ValueError('联合管理端点不是当前用户的套接字')
             probe=socket.socket(socket.AF_UNIX,socket.SOCK_STREAM);probe.settimeout(1)
-            try:result=probe.connect_ex(str(sockpath))
+            try:result=probe.connect_ex(str(legacy_sockpath))
             finally:probe.close()
             if result!=errno.ECONNREFUSED:raise ValueError('联合管理端点仍在使用或状态未知')
+            legacy_sockpath.unlink()
+        if os.path.lexists(sockpath):
+            port,old_instance,old_secret=_record(sockpath)
+            try:client_request(port,old_instance,old_secret,b'status',timeout=1)
+            except ConnectionRefusedError:pass
+            else:raise ValueError('联合管理端点仍在使用或状态未知')
             sockpath.unlink()
-    except BaseException:os.close(lockfd);raise
-    listener=socket.socket(socket.AF_UNIX,socket.SOCK_STREAM)
-    try:listener.bind(str(sockpath))
-    except OSError as error:listener.close();os.close(lockfd);raise ValueError('联合管理端点已存在；请先检查 ./cg status，不会自动删除已有文件') from error
-    os.chmod(sockpath,0o600);socket_identity=(os.lstat(sockpath).st_dev,os.lstat(sockpath).st_ino);listener.listen(4);listener.settimeout(.5)
-    children=[];stopping=threading.Event();output=queue.Queue(maxsize=1000);recent=collections.deque(maxlen=100);recent_lock=threading.Lock()
+    except BaseException:close_private_lock(lockfd,lockguard);raise
+    listener=socket.socket(socket.AF_INET,socket.SOCK_STREAM)
+    try:
+        listener.bind(('127.0.0.1',0));listener.listen(4);listener.settimeout(.5)
+        instance=secrets.token_bytes(16);secret=secrets.token_bytes(32)
+        record={'schema':1,'port':listener.getsockname()[1],'instance':instance.hex(),'secret':secret.hex()}
+        publish_private_file(sockpath,json.dumps(record,separators=(',',':')).encode())
+    except BaseException:
+        listener.close();close_private_lock(lockfd,lockguard);raise
+    socket_identity=(os.lstat(sockpath).st_dev,os.lstat(sockpath).st_ino)
+    children=[];launch_instances={};stopping=threading.Event();output=queue.Queue(maxsize=1000);recent=collections.deque(maxlen=100);recent_lock=threading.Lock()
     def drain(name,stream):
         for line in iter(stream.readline,''):
             if name!='server' or line.startswith('[Server]'):
@@ -209,11 +234,11 @@ def run(root,args):
     signal.signal(signal.SIGINT,stop);signal.signal(signal.SIGTERM,stop)
     def status(timing=False):
         from aiohttp import ClientSession,ClientTimeout
-        c=json.loads((controller/'controller.json').read_text());s=json.loads((server/'start.json').read_text());cstart=json.loads((controller/'start.json').read_text())
+        c=private_json((controller/'controller.json'));s=private_json((server/'start.json'));cstart=private_json((controller/'start.json'))
         async def health():
             result={'server':False,'server_gateway':False,'server_management_gateway':False,'controller':False,'controller_gateway':False,'web':False}
             try:
-                target=c['servers'][s['server_id']];secret=Path(target['management_access_file']).read_text().strip()
+                target=c['servers'][s['server_id']];secret=read_private_file(target['management_access_file'],4096).decode('ascii').strip()
             except (KeyError,OSError,TypeError):secret=None
             started=time.monotonic()
             result.update(await probe_server_gateways(probe_host(s_host),s['gateway_port'],management_port,secret))
@@ -245,17 +270,21 @@ def run(root,args):
             except socket.timeout:continue
             except OSError:break
             with conn:
-                conn.settimeout(8)
                 try:
-                    command=conn.recv(32).decode('ascii').strip()
-                    if command=='status':conn.sendall(json.dumps(status()).encode())
-                    elif command=='stop':conn.sendall(b'OK');stopping.set()
-                except (OSError,UnicodeError):pass
+                    def handle(payload):
+                        command=payload.decode('ascii').strip()
+                        if command=='status':return json.dumps(status()).encode()
+                        if command=='stop':stopping.set();return b'OK'
+                        raise ValueError('invalid management request')
+                    server_request(conn,instance,secret,handle,timeout=8)
+                except (OSError,UnicodeError,ValueError):pass
     threading.Thread(target=serve,daemon=True).start()
+    console_input=None
     try:
-        for name,cmd in [('server',[str(ROOT/'cg-server'),'start','--data-dir',str(server)]),('controller',[str(ROOT/'cg-controller'),'start','--data-dir',str(controller)]),('web',[str(ROOT/'cg-web'),'start','--port',str(web_port),'--host',web_host,*(['--controller-url',controller_url] if controller_url else [])])]:
+        for name,cmd in [('server',[*management_command('cg-server'),'start','--data-dir',str(server)]),('controller',[*management_command('cg-controller'),'start','--data-dir',str(controller)]),('web',[*management_command('cg-web'),'start','--port',str(web_port),'--host',web_host,*(['--controller-url',controller_url] if controller_url else [])])]:
             mark("joint.spawn",component=name)
-            child=subprocess.Popen(cmd,cwd=ROOT,stdin=subprocess.PIPE if name=='server' else subprocess.DEVNULL,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,bufsize=1,env={**os.environ,'CG_JOINT_CONSOLE':'1','CG_SERVER_GATEWAY_HOST':s_host,'CG_CONTROLLER_GATEWAY_HOST':c_host,'CG_GATEWAY_MANAGEMENT_PORT':str(management_port),'CG_LOCAL_SERVER_ID':server_start['server_id'],'CG_LOCAL_BATTLE_URL':battle_url,'CG_LOCAL_BATTLE_GATEWAY_PORT':str(server_start['gateway_port']),'CG_LOCAL_PREVIOUS_MANAGEMENT_PORT':str(server_start.get('management_gateway_port',server_start['gateway_port']+2)),'CG_LOCAL_MANAGEMENT_PORT':str(management_port)});children.append((name,child));threading.Thread(target=drain,args=(name,child.stdout),daemon=True).start();time.sleep(.5)
+            launch_instances[name]=secrets.token_bytes(16)
+            child=subprocess.Popen(cmd,cwd=ROOT,stdin=subprocess.PIPE if name=='server' else subprocess.DEVNULL,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,bufsize=1,env={**os.environ,'CG_DOMAIN_LAUNCH_INSTANCE':launch_instances[name].hex(),'CG_JOINT_CONSOLE':'1','CG_SERVER_GATEWAY_HOST':s_host,'CG_CONTROLLER_GATEWAY_HOST':c_host,'CG_GATEWAY_MANAGEMENT_PORT':str(management_port),'CG_LOCAL_SERVER_ID':server_start['server_id'],'CG_LOCAL_BATTLE_URL':battle_url,'CG_LOCAL_BATTLE_GATEWAY_PORT':str(server_start['gateway_port']),'CG_LOCAL_PREVIOUS_MANAGEMENT_PORT':str(server_start.get('management_gateway_port',server_start['gateway_port']+2)),'CG_LOCAL_MANAGEMENT_PORT':str(management_port)});children.append((name,child));threading.Thread(target=drain,args=(name,child.stdout),daemon=True).start();time.sleep(.5)
             if child.poll() is not None:raise RuntimeError(f'{display_label(name)} 启动失败；已停止本次启动的服务')
         deadline=time.monotonic()+60
         seen=set()
@@ -276,17 +305,8 @@ def run(root,args):
                 raise RuntimeError('组件健康检查失败：'+', '.join(k for k,v in report['components'].items() if not v))
             time.sleep(.2)
         mark("joint.ready")
-        gate=os.environ.get('CG_PUBLIC_READY_FD')
-        if gate is not None:
-            try:
-                fd=int(gate)
-                while not stopping.is_set():
-                    if any(child.poll() is not None for _,child in children):raise RuntimeError('组件在等待公网检查时退出')
-                    if select.select([fd],[],[],.25)[0]:
-                        if os.read(fd,1)!=b'1':raise RuntimeError('公网检查未通过，取消开放管理界面')
-                        break
-                if stopping.is_set():return
-            finally:os.close(fd)
+        gate=inherited_gate(os.environ)
+        if gate is not None and not wait_gate(gate,stopping,children):return
         mark("joint.console_ready")
         if args.simple:
             from simple_console import run_simple
@@ -301,13 +321,15 @@ def run(root,args):
         print(f'\n本地访问\n  网页客户端监听：{web_host}:{web_port}\n  本机访问地址： http://{probe_host(web_host)}:{web_port}/',flush=True)
         print('\n常用命令\n  pending-list  查看待审批申请\n  approve ID    批准指定申请\n  code-list     查看授权码\n  help          查看完整命令\n\n详细日志：CG_VERBOSE=1 启动后输入 logs',flush=True)
         while not output.empty():output.get_nowait()
-        if sys.stdin.isatty():print('cg> ',end='',flush=True)
+        if sys.stdin.isatty():
+            console_input=ConsoleInput(sys.stdin,selector=select.select)
+            print('cg> ',end='',flush=True)
         while not stopping.wait(.25):
             for name,child in children:
                 if child.poll() is not None:raise RuntimeError(f'{display_label(name)} 已退出；停止本次联合服务')
-            if sys.stdin.isatty() and select.select([sys.stdin],[],[],0)[0]:
-                line=sys.stdin.readline()
-                if not line:continue
+            if console_input is not None:
+                ready,line=console_input.poll()
+                if not ready or not line:continue
                 if not line.strip():pass
                 elif line.strip()=='help':print(CONSOLE_HELP,flush=True)
                 elif line.strip()=='logs':
@@ -327,22 +349,38 @@ def run(root,args):
                     else:print('管理命令超时，请检查 服务器。',flush=True)
                 print('cg> ',end='',flush=True)
     finally:
+        if console_input is not None:console_input.close()
         stopping.set();listener.close()
-        for _,child in reversed(children):
-            if child.poll() is None:child.terminate()
+        for name,child in reversed(children):
+            if child.poll() is None:
+                directory=(Path.home()/'.common-ground'/'web') if name=='web' else root/name
+                requested=False
+                try:
+                    requested=domain_request(name,directory,'stop',expected_instance=launch_instances[name])=='OK'
+                except FileNotFoundError:pass
+                except Exception as error:print(f'组件停止请求失败（{type(error).__name__}），将停止本次启动的进程。',file=sys.stderr,flush=True)
+                if child.poll() is None:
+                    if requested:
+                        try:child.wait(timeout=15)
+                        except subprocess.TimeoutExpired:
+                            print(f'组件 {name} 未在正常停止期限内退出。',file=sys.stderr,flush=True)
+                            child.terminate()
+                    else:child.terminate()
         for _,child in reversed(children):
             try:child.wait(timeout=5)
             except subprocess.TimeoutExpired:child.kill();child.wait()
         try:
-            info=os.lstat(sockpath)
-            if sockpath.is_socket() and (info.st_dev,info.st_ino)==socket_identity:sockpath.unlink()
-        except OSError:pass
-        os.close(lockfd)
+            remove_owned_endpoint(sockpath, socket_identity)
+        finally:
+            close_private_lock(lockfd,lockguard)
         print('联合服务已停止。',flush=True)
 
 def verified_stopped(root, error):
     """Prove absence using the supervisor lock; never remove an uncertain endpoint."""
     if error.errno not in (errno.ENOENT, errno.ECONNREFUSED):return False
+    if os.path.lexists(root/'joint.endpoint') or os.name=='nt':
+        try:return domain_request('joint',root,'status') is None
+        except (OSError,ValueError):return False
     sockpath=root/'joint.sock';lockpath=root/'joint.sock.lock'
     try:
         fd=os.open(lockpath,os.O_RDONLY|getattr(os,'O_NOFOLLOW',0))
@@ -353,7 +391,7 @@ def verified_stopped(root, error):
     try:
         info=os.fstat(fd)
         if not stat.S_ISREG(info.st_mode) or info.st_uid!=os.geteuid() or info.st_mode&0o077:return False
-        try:fcntl.flock(fd,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        try:lock_exclusive_nonblocking(fd)
         except OSError:return False
         try:info=os.lstat(sockpath)
         except FileNotFoundError:return True
@@ -364,6 +402,21 @@ def verified_stopped(root, error):
     finally:os.close(fd)
 
 def request(root,command):
+    if os.path.lexists(root/'joint.endpoint') or os.name=='nt':
+        try:
+            response=domain_request('joint',root,command)
+            if response is None:
+                if command=='stop':return '联合服务未运行，无需停止'
+                if command=='status':return json.dumps({'supervisor':'stopped','running':False},ensure_ascii=False)
+                raise ValueError('联合服务未运行')
+            if command=='stop':
+                if response!='OK':raise ValueError('联合管理进程未确认停止请求')
+                deadline=time.monotonic()+20
+                while not verified_stopped(root,OSError(errno.ECONNREFUSED,'stop')):
+                    if time.monotonic()>=deadline:raise ValueError('联合停止已请求，但尚未确认管理锁释放')
+                    time.sleep(.1)
+            return response
+        except OSError as error:raise ValueError(f'无法连接联合管理进程：{error}') from error
     client=socket.socket(socket.AF_UNIX,socket.SOCK_STREAM);client.settimeout(8)
     try:
         client.connect(str(root/'joint.sock'));client.sendall((command+'\n').encode());response=client.recv(65536).decode()
@@ -382,41 +435,104 @@ def request(root,command):
     finally:client.close()
 
 def dev_reset(root,include_legacy,confirmation):
+    roots=[root]
+    if include_legacy:roots.append(Path.home()/'.common-ground-dev')
+    source_root=ROOT.resolve()
+    for candidate in roots:
+        resolved=candidate.resolve()
+        if resolved==source_root or source_root.is_relative_to(resolved) or resolved.is_relative_to(source_root):
+            raise ValueError('禁止将源码目录、其父目录或其内部目录作为重置目标')
+    try:
+        with lifecycle_gates(roots,exclusive=True):
+            return _dev_reset(root,include_legacy,confirmation)
+    except BlockingIOError as error:
+        raise ValueError('检测到正在使用的数据；请先停止相关服务') from error
+
+def _dev_reset(root,include_legacy,confirmation):
     """Quarantine identified development state only; never delete unknown content."""
     candidates=[root]
     if include_legacy:candidates.append(Path.home()/'.common-ground-dev')
-    if root==ROOT or ROOT.is_relative_to(root):raise ValueError('禁止将源码目录或其父目录作为重置目标')
-    names={'joint.json','joint.sock.lock','start.json','ledger.json','ledger.json.lock','admin.sock.lock','management.secret','battle.secret','gateway-access.secret','server-info.json','controller-link.private.json','controller.json','state.json','state.json.lock','gateway.secret','admin.secret','server-access.secret','server-start.json','controller-start.json','server-ledger.json','server-ledger.json.lock','controller-state.json','controller-state.json.lock','controller-gateway.secret','controller-admin.secret','registration.json','a.pk8','b.key'}
-    dirs={'server','controller','launcher','packages','server-packages','b-packages','online-pending','online-received'}
+    resolved_root=root.resolve()
+    source_root=ROOT.resolve()
+    if resolved_root==source_root or source_root.is_relative_to(resolved_root) or resolved_root.is_relative_to(source_root):raise ValueError('禁止将源码目录、其父目录或其内部目录作为重置目标')
+    names={'joint.json','joint.sock.lock','joint.endpoint','start.json','ledger.json','ledger.json.lock','admin.sock.lock','admin.sock','management.secret','battle.secret','gateway-access.secret','server-info.json','controller-link.private.json','controller.json','state.json','state.json.lock','gateway.secret','admin.secret','server-access.secret','server-start.json','controller-start.json','server-ledger.json','server-ledger.json.lock','controller-state.json','controller-state.json.lock','controller-gateway.secret','controller-admin.secret','registration.json','a.pk8','b.key','.cg-server.sock','.cg-server.lock','.cg-controller.sock','.cg-controller.lock','.cg-web.sock','.cg-web.lock'}
+    dirs={'server','controller','web','launcher','packages','server-packages','b-packages','online-pending','online-received','.cg-lifecycle'}
     stale_admin_sockets=[]
-    def inspect(path,depth=0):
+    def verify_unix_ancestors(path):
+        if '..' in path.parts:raise ValueError('目标路径包含上级目录，拒绝处理')
+        current=Path(path.anchor)
+        for part in path.parts[1:-1]:
+            current=current/part
+            info=current.lstat()
+            if not stat.S_ISDIR(info.st_mode) or stat.S_ISLNK(info.st_mode):
+                raise ValueError('目标路径包含链接或非目录，拒绝处理：'+str(current))
+            if info.st_uid not in (0,os.geteuid()) or (info.st_mode&0o022 and not info.st_mode&stat.S_ISVTX):
+                raise ValueError('目标路径的上级目录不可信：'+str(current))
+    def inspect(path,depth=0,guard=None):
         if path.is_symlink() or not path.is_dir():raise ValueError('目标不是可信目录，拒绝处理：'+str(path))
-        if path.stat().st_uid!=os.geteuid():raise ValueError('目录不属于当前用户，拒绝处理')
+        if guard is None:
+            if path.stat().st_uid!=os.geteuid() or path.stat().st_mode&0o077:raise ValueError('目录不属于当前用户或权限不安全，拒绝处理')
+        elif depth:guard.verify(path,True)
         for entry in path.iterdir():
+            if path.name=='.cg-lifecycle' and entry.name!='gate.lock':raise ValueError('生命周期目录含未识别内容，未处理：'+str(entry))
+            if entry.name=='.cg-lifecycle' and not (depth==0 or (depth==1 and path.name in ('server','controller','web'))):raise ValueError('未识别位置的生命周期目录，未处理：'+str(entry))
             if entry.is_symlink():raise ValueError('发现符号链接，拒绝自动处理：'+str(entry))
             if entry.is_dir():
                 if entry.name not in dirs:raise ValueError('发现未识别目录，未处理：'+str(entry))
-                inspect(entry,depth+1)
+                inspect(entry,depth+1,guard)
             elif entry.is_file():
-                if entry.name not in names and not (entry.suffix=='.json' and path.name in ('packages','server-packages','b-packages')) and not (path.name in ('online-pending','online-received') and re.fullmatch(r'[0-9a-f]{32}\.json',entry.name)) and not (path.name=='launcher' and (entry.name.startswith('draft-') or entry.name.startswith('authorization-')) and entry.suffix=='.json'):
+                if entry.name not in names and not (path.name=='.cg-lifecycle' and entry.name=='gate.lock') and not (path.name=='web' and entry.name=='config.json') and not (entry.suffix=='.json' and path.name in ('packages','server-packages','b-packages')) and not (path.name in ('online-pending','online-received') and re.fullmatch(r'[0-9a-f]{32}\.json',entry.name)) and not (path.name=='launcher' and (entry.name.startswith('draft-') or entry.name.startswith('authorization-')) and entry.suffix=='.json'):
                     raise ValueError('发现未识别文件，未处理：'+str(entry))
+                if guard is not None:guard.verify(entry,False)
+                elif entry.stat().st_uid!=os.geteuid() or entry.stat().st_mode&0o077:raise ValueError('文件不属于当前用户或权限不安全，拒绝处理：'+str(entry))
             elif entry.name=='admin.sock' and path.name=='server' and stat.S_ISSOCK(entry.lstat().st_mode) and entry.lstat().st_uid==os.geteuid():
                 lock=path/'admin.sock.lock'
                 if lock.is_symlink() or not lock.is_file() or lock.stat().st_uid!=os.geteuid():raise ValueError('管理套接字缺少可信锁，未处理：'+str(entry))
                 stale_admin_sockets.append(entry)
             else:raise ValueError('发现正在使用的套接字或特殊文件，先停止服务：'+str(entry))
-    existing=[]
-    for candidate in candidates:
-        if candidate.exists():
-            if not any((candidate/name).is_file() for name in ('joint.json','server/start.json','server-ledger.json','controller.json')):raise ValueError('目录缺少可识别的测试配置标记，未处理：'+str(candidate))
-            inspect(candidate);existing.append(candidate)
-    if not existing:print('没有找到可识别的测试数据。');return
-    locks=[]
+    def recognized(candidate,guard):
+        reader=guard.read if guard is not None else read_private_file
+        for name in ('joint.json','server/start.json','server-ledger.json','controller.json'):
+            marker=candidate/name
+            if not marker.is_file():continue
+            try:value=json.loads(reader(marker,16*1024*1024))
+            except (OSError,ValueError,TypeError):continue
+            if not isinstance(value,dict):continue
+            if name=='joint.json' and type(value.get('web_port')) is int and 1<=value['web_port']<=65535 and any(isinstance(value.get(k),str) and value[k] for k in ('web_host','controller_url','battle_url','web_url')):return True
+            if name=='server/start.json' and value.get('schema')==1 and all(isinstance(value.get(k),str) and value[k] for k in ('server_id','ledger','admin_socket','management_secret')):return True
+            if name=='server-ledger.json' and value.get('schema')==1 and isinstance(value.get('server_id'),str) and bool(value['server_id']) and all(isinstance(value.get(k),list) for k in ('registrations','nonces','requests')):return True
+            if name=='controller.json' and all(isinstance(value.get(k),str) and value[k] for k in ('controller_gateway_secret_file','controller_state_file')) and isinstance(value.get('servers'),dict):return True
+        return False
+    existing=[];locks=[];guards={};stack=ExitStack()
     try:
+        for candidate in candidates:
+            if os.path.lexists(candidate):
+                resolved_candidate=candidate.resolve()
+                if resolved_candidate==source_root or source_root.is_relative_to(resolved_candidate) or resolved_candidate.is_relative_to(source_root):raise ValueError('禁止将源码目录、其父目录或其内部目录作为重置目标')
+                if candidate.is_symlink() or not candidate.is_dir():raise ValueError('目标不是可信目录，拒绝处理：'+str(candidate))
+                guard=None
+                if os.name=='nt':
+                    from platform_support.windows_secure_files import ResetDirectoryGuard
+                    staging=make_private_directory(candidate.parent,'.cg-reset-locks-')
+                    stack.callback(staging.rmdir)
+                    try:guard=stack.enter_context(ResetDirectoryGuard(candidate,staging))
+                    except BlockingIOError as error:raise ValueError('检测到正在使用的数据；请先停止相关服务') from error
+                    guards[candidate]=guard
+                else:verify_unix_ancestors(candidate)
+                if not recognized(candidate,guard):raise ValueError('目录缺少可识别的测试配置标记，未处理：'+str(candidate))
+                try:inspect(candidate,guard=guard)
+                except BlockingIOError as error:raise ValueError('检测到正在使用的数据；请先停止相关服务') from error
+                existing.append(candidate)
+        if not existing:
+            print('没有找到可识别的测试数据。');stack.close();return
         for path in existing:
             for lockpath in path.rglob('*.lock'):
+                if os.name=='nt':
+                    try:guards[path].lock(lockpath)
+                    except BlockingIOError as error:raise ValueError('检测到正在使用的数据；请先停止相关服务') from error
+                    continue
                 fd=os.open(lockpath,os.O_RDONLY|getattr(os,'O_NOFOLLOW',0))
-                try:fcntl.flock(fd,fcntl.LOCK_EX|fcntl.LOCK_NB)
+                try:lock_exclusive_nonblocking(fd)
                 except OSError:os.close(fd);raise ValueError('检测到正在使用的数据；请先停止相关服务')
                 locks.append(fd)
         for path in stale_admin_sockets:
@@ -425,31 +541,50 @@ def dev_reset(root,include_legacy,confirmation):
                 result=client.connect_ex(str(path))
                 if result!=errno.ECONNREFUSED:raise ValueError('管理套接字仍在使用或状态未知，未处理：'+str(path))
             finally:client.close()
+        for path in existing:
+            for record,lock in ((path/'joint.endpoint',path/'joint.sock.lock'),
+                                (path/'server/admin.sock',path/'server/admin.sock.lock'),
+                                (path/'server/.cg-server.sock',path/'server/.cg-server.lock'),
+                                (path/'controller/.cg-controller.sock',path/'controller/.cg-controller.lock'),
+                                (path/'web/.cg-web.sock',path/'web/.cg-web.lock')):
+                if not record.is_file():continue
+                if not lock.is_file():raise ValueError('管理端点缺少可信锁，未处理：'+str(record))
+                reader=guards[path].read if os.name=='nt' else read_private_file
+                port,instance,secret=_record(record,reader=reader)
+                try:client_request(port,instance,secret,b'status',timeout=1)
+                except ConnectionRefusedError:pass
+                else:raise ValueError('管理端点仍在使用或状态未知，未处理：'+str(record))
     except BaseException:
         for fd in locks:os.close(fd)
+        stack.close()
         raise
-    print('拟隔离以下完整目录（不会删除仓库源码或浏览器卡组）：')
-    for path in existing:
-        print(' -',path)
-        for relative in ('server/start.json','controller/start.json','joint.json'):
-            source=path/relative
-            if not source.is_file():continue
-            try:
-                config=json.loads(source.read_text())
-                if not isinstance(config,dict):raise ValueError('invalid configuration')
-                ports={key:config[key] for key in ('server_port','controller_port','gateway_port','web_port') if type(config.get(key)) is int}
-                if ports:print('   已配置端口',relative,ports)
-            except (OSError,ValueError,TypeError):print('   无法读取端口配置：',relative)
-    print('已检查相关数据锁及可识别的管理套接字；若状态未知则不会重置。')
     try:
+        print('拟隔离以下完整目录（不会删除仓库源码或浏览器卡组）：')
+        for path in existing:
+            print(' -',path)
+            for relative in ('server/start.json','controller/start.json','joint.json'):
+                source=path/relative
+                if not source.is_file():continue
+                try:
+                    config=json.loads(source.read_text())
+                    if not isinstance(config,dict):raise ValueError('invalid configuration')
+                    ports={key:config[key] for key in ('server_port','controller_port','gateway_port','web_port') if type(config.get(key)) is int}
+                    if ports:print('   已配置端口',relative,ports)
+                except (OSError,ValueError,TypeError):print('   无法读取端口配置：',relative)
+        print('已检查相关数据锁及可识别的管理套接字；若状态未知则不会重置。')
         if confirmation!='RESET':
             if not sys.stdin.isatty() or input('确认后输入 RESET：').strip()!='RESET':raise ValueError('未确认；没有移动任何数据')
-        target=root.parent/('.common-ground-retired-'+str(int(time.time()))+'-'+os.urandom(6).hex())
-        target.mkdir(mode=0o700)
-        for index,path in enumerate(existing):os.rename(path,target/(str(index)+'-'+path.name))
+        target=make_private_directory(root.parent,'.common-ground-retired-'+str(int(time.time()))+'-')
+        for index,path in enumerate(existing):
+            try:
+                if os.name=='nt':guards[path].move(target/(str(index)+'-'+path.name))
+                else:os.rename(path,target/(str(index)+'-'+path.name))
+            except OSError as error:
+                raise ValueError(f'隔离未全部完成；已移动的数据位于 {target}，未移动的目录 {path} 仍在原位置，请检查后手动恢复') from error
         print('已隔离到受保护目录：',target,'；可运行 ./cg setup 生成全新测试身份。')
     finally:
         for fd in locks:os.close(fd)
+        stack.close()
 
 def main():
     parser=argparse.ArgumentParser(prog='./cg', description='Common Ground 命令行管理', formatter_class=argparse.RawDescriptionHelpFormatter, epilog='命令说明：\n  setup       安装依赖并初始化配置\n  update      更新源码并重新构建\n  start       启动服务\n  stop        停止服务\n  status      查看运行状态\n  version     查看版本\n  inspect     检查配置及诊断信息\n  configure   更新配置\n  dev-reset   隔离测试数据（谨慎使用）');parser.add_argument('action',choices=['setup','configure','inspect','start','status','stop','version','update','dev-reset']);parser.add_argument('--local',action='store_true',help='使用本机地址启动（根据已配置端口更新地址）');parser.add_argument('--data-dir',help='联合数据目录（默认 ~/.common-ground；可指定独立测试目录）');parser.add_argument('--confirm');parser.add_argument('--server-port',type=int,default=9601);parser.add_argument('--server-gateway-port',type=int,default=9602);parser.add_argument('--controller-port',type=int,default=9604);parser.add_argument('--controller-gateway-port',type=int,default=9605);parser.add_argument('--web-port',type=int,default=9606);parser.add_argument('--management-gateway-port',type=int);parser.add_argument('--web-host');parser.add_argument('--server-gateway-host');parser.add_argument('--controller-gateway-host');parser.add_argument('--controller-url',help='浏览器可达的控制端网关 HTTP(S) URL');parser.add_argument('--battle-url',help='客户端可达的 ws(s)://主机/battle');parser.add_argument('--web-url',help='玩家访问的 网页客户端 HTTP(S) URL（可选）');parser.add_argument('--simple',action='store_true',help='简易授权管理界面，仅用于 start');args=parser.parse_args();root=root_path(args.data_dir)

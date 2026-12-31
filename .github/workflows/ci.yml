@@ -1,14 +1,61 @@
-name: Build and management checks
-on: [push, pull_request]
+name: Source checks and candidate builds
+on:
+  pull_request:
+  push:
+    branches: [main]
 permissions:
   contents: read
 jobs:
-  build:
+  checks:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        os: [ubuntu-24.04, macos-15, windows-2022]
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 180
+    env:
+      CG_BUNDLED_CHROMIUM: '1'
+    steps:
+      - name: Initialize runner paths
+        shell: bash
+        run: |
+          echo "CG_PLAYWRIGHT_MODULE=${{ runner.temp }}/cg-browser/node_modules/playwright-core/index.mjs" >> "$GITHUB_ENV"
+          echo "PLAYWRIGHT_BROWSERS_PATH=${{ runner.temp }}/cg-chromium" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - if: runner.os == 'Windows'
+        shell: pwsh
+        run: '"$env:ProgramFiles\Git\usr\bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append'
+      - run: rustup toolchain install stable --profile minimal
+      - run: python -m pip install -r controller/requirements.txt
+      - run: npm ci --prefix client
+      - run: npm install --prefix "${{ runner.temp }}/cg-browser" playwright-core --no-audit --no-fund
+      - if: runner.os == 'Linux'
+        run: node "${{ runner.temp }}/cg-browser/node_modules/playwright-core/cli.js" install --with-deps chromium
+      - if: runner.os != 'Linux'
+        run: node "${{ runner.temp }}/cg-browser/node_modules/playwright-core/cli.js" install chromium
+      - name: Run common registered checks
+        run: python tests/run.py --group ci-main --group ci-platform --group browser --jobs 4
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: source-checks-${{ matrix.os }}
+          path: artifacts/test-runs/
+          if-no-files-found: error
+  candidate:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: checks
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15, windows-2022]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 180
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
@@ -18,21 +65,16 @@ jobs:
         with:
           node-version: '22'
       - run: rustup toolchain install stable --profile minimal
-      - run: python3 management/bump_version.py "$(cat VERSION)" --check
-      - run: python3 management/component_build.py all build
-      - run: controller/.venv/bin/python tests/managed/controller-unit.py
-      - run: python3 -m unittest discover -s tests/deployment -p 'g[23]_*.py' -v
-      - run: npm install --prefix /tmp/cg-browser playwright-core --no-audit --no-fund
-      - run: /tmp/cg-browser/node_modules/.bin/playwright-core install chromium
-      - run: controller/.venv/bin/python -m unittest discover -s tests/deployment -p "g4_*.py" -v
-        env:
-          CG_AUTH_BROWSER: "1"
-          CG_HEALTH_DIAGNOSTICS: '1'
-          CG_BUNDLED_CHROMIUM: "1"
-          CG_PLAYWRIGHT_MODULE: /tmp/cg-browser/node_modules/playwright-core/index.mjs
-      - run: controller/.venv/bin/python tests/authorization/cors.py
-        if: ${{ !cancelled() }}
-      - run: cargo test --locked --manifest-path server/Cargo.toml
-        if: ${{ !cancelled() }}
-      - run: ./cg version
-        if: ${{ !cancelled() }}
+      - run: python -m pip install -r controller/requirements.txt zstandard==0.23.0
+      - run: npm ci --prefix client
+      - name: Build and test candidate (not a release)
+        run: >-
+          python distribution/accept.py --output artifacts/candidate
+          --linux-filename cpython-3.11.15+20260623-x86_64-unknown-linux-gnu-pgo+lto-full.tar.zst
+          --linux-sha256 ca7dadd778176c1aac3d37f3444adcb7bb2aa5c2e8e282f856727811b0207cdf
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: candidate-${{ matrix.os }}
+          path: artifacts/candidate/
+          if-no-files-found: error

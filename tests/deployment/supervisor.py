@@ -27,6 +27,7 @@ class Supervisor(unittest.TestCase):
    config=d/'controller.json';config.write_text(json.dumps({'controller_gateway_secret_file':gate,'controller_admin_secret_file':admin,'controller_state_file':str(state),'servers':{'S1':{'management_url':f'ws://127.0.0.1:{p5}/management','management_access_file':access,'battle_url':f'ws://127.0.0.1:{p2}/battle'}},'pairs':{}}));config.chmod(0o600)
    sc=d/'server-start.json';sc.write_text(json.dumps({'server_id':'S1','ledger':str(ledger),'admin_socket':str(d/'admin.sock'),'management_secret':manage,'battle_secret':battle,'gateway_access_secret':access,'server_port':p1,'gateway_port':p2,'management_gateway_port':p5}))
    cc=d/'controller-start.json';cc.write_text(json.dumps({'controller_config':str(config),'gateway_secret':gate,'controller_port':p3,'gateway_port':p4}))
+   sc.chmod(0o600);cc.chmod(0o600)
    processes=[]
    try:
     s=subprocess.Popen([PY,ROOT/'management/start_server.py',sc],cwd=ROOT,stdout=subprocess.PIPE,stderr=subprocess.STDOUT);processes.append(s)

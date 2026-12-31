@@ -30,7 +30,7 @@ class Public(unittest.TestCase):
      if ready:output+=os.read(master,65536)
      try:
       status=json.loads(public.cli('status',root))
-      if all(status['components'].values()):break
+      if len(status.get('components',{}))==6 and all(status['components'].values()):break
      except public.StartupError:pass
      if proc.poll() is not None:self.fail(output.decode(errors='replace'))
     else:self.fail('local startup timeout')

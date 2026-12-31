@@ -22,7 +22,15 @@ class EchoLoadout(unittest.TestCase):
 class Rooms(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
         self.tmp=tempfile.TemporaryDirectory();self.path=Path(self.tmp.name)
-        def private(n,data):p=self.path/n;p.write_bytes(data);p.chmod(0o600);return str(p)
+        if os.name=='nt':
+            sys.path.insert(0,str(ROOT/'tests/deployment'))
+            from windows_secure_files import private_acl
+            private_acl(self.path)
+        else:private_acl=None
+        def private(n,data):
+            p=self.path/n;p.write_bytes(data);p.chmod(0o600)
+            if private_acl:private_acl(p)
+            return str(p)
         self.key=Ed25519PrivateKey.generate();b=Ed25519PrivateKey.generate()
         pub=self.key.public_key().public_bytes(serialization.Encoding.Raw,serialization.PublicFormat.Raw).hex()
         priv=b.private_bytes(serialization.Encoding.Raw,serialization.PrivateFormat.Raw,serialization.NoEncryption())
@@ -36,7 +44,7 @@ class Rooms(unittest.IsolatedAsyncioTestCase):
             return {'type':'battle_admitted','battle_id':'battle','tickets':['1','2']}
         self.ctrl.server_message=server
     async def asyncTearDown(self):
-        os.close(self.ctrl.state_lock_fd);self.tmp.cleanup()
+        self.ctrl._close_state_lock();self.tmp.cleanup()
     async def test_public_seat_preview_and_atomic_concurrent_join(self):
         solo=main.Room('solo','request','','',modern=True,automatic=True);self.ctrl.rooms['solo']=solo
         view=json.loads((await self.ctrl.seats(Request('solo',''))).body)
@@ -71,7 +79,7 @@ class Rooms(unittest.IsolatedAsyncioTestCase):
             self.ctrl.pairs[pair]=(a.public_key(),b,'S1')
             now=int(time.time());app={'server_id':'S1','room_id':'duo','request_id':'request','player_slot':slot+1,'pair_id':pair,'config_hash':list(hashlib.sha256(main.loadout_bytes(self.deck)).digest()),'nonce':list(os.urandom(32)),'issued_at':now,'expires_at':now+60}
             app['a_signature']=list(a.sign(main.application_bytes(app)))
-            await self.ctrl.prepare(Request('duo',r.tokens[slot],{'software_version':'0.1.0','definitions_hash':'hash','loadout':self.deck,'application':app}))
+            await self.ctrl.prepare(Request('duo',r.tokens[slot],{'software_version':'0.2.0','definitions_hash':'hash','loadout':self.deck,'application':app}))
         await self.ctrl.activate(Request('duo',r.tokens[0]))
         for slot in range(4):
             entry=json.loads((await self.ctrl.entry(Request('duo',r.tokens[slot]))).body)
@@ -131,7 +139,7 @@ class Rooms(unittest.IsolatedAsyncioTestCase):
             a=Ed25519PrivateKey.generate();b=Ed25519PrivateKey.generate();pair=f'autoduo-{slot}'
             self.ctrl.pairs[pair]=(a.public_key(),b,'S1');keys.append(a)
             await self.ctrl.intent(Request(r.room_id,r.tokens[slot],{'server_id':'S1','pair_id':pair}))
-            await self.ctrl.prepare(Request(r.room_id,r.tokens[slot],{'software_version':'0.1.0','definitions_hash':'hash','loadout':self.deck}))
+            await self.ctrl.prepare(Request(r.room_id,r.tokens[slot],{'software_version':'0.2.0','definitions_hash':'hash','loadout':self.deck}))
         async def server(_,payload):
             if payload['type']=='server_info':return {'type':'server_info','config_hash':'hash'}
             self.assertEqual(payload['type'],'admit_duo')
@@ -192,7 +200,7 @@ class Rooms(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(main.web.HTTPUnauthorized):await self.ctrl.entry(Request('room','invalid'))
     async def test_prepare_rejects_wrong_or_missing_software_version(self):
         r=self.room
-        for extra in ({}, {'software_version':'9.9.9'}, {'software_version':'0.1.0+g123'}):
+        for extra in ({}, {'software_version':'9.9.9'}, {'software_version':'0.2.0+g123'}):
             with self.assertRaises(main.web.HTTPConflict):
                 await self.ctrl.prepare(Request(r.room_id,r.tokens[0],{'loadout':self.deck,'definitions_hash':'hash',**extra}))
         self.assertIsNone(r.prepared[0])
@@ -200,7 +208,7 @@ class Rooms(unittest.IsolatedAsyncioTestCase):
     async def test_former_member_cannot_prepare_after_waiting_for_room_lock(self):
         r=self.room;old=r.tokens[0]
         await r.lock.acquire()
-        task=asyncio.create_task(self.ctrl.prepare(Request('room',old,{'loadout':self.deck,'software_version':'0.1.0','definitions_hash':'hash'})))
+        task=asyncio.create_task(self.ctrl.prepare(Request('room',old,{'loadout':self.deck,'software_version':'0.2.0','definitions_hash':'hash'})))
         await asyncio.sleep(.01);r.tokens[0]='replacement';r.lock.release()
         with self.assertRaises(main.web.HTTPUnauthorized):await task
         self.assertIsNone(r.prepared[0])
@@ -268,7 +276,7 @@ class Rooms(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone(r.battle_id);self.assertIsNone(r.prepared[1]);self.assertEqual(r.generation,1)
         self.assertTrue(any(item['type']=='cancel_waiting' for item in self.calls));self.assertEqual(len(r.intents),1)
     async def test_online_request_signed_and_idempotent(self):
-        self.ctrl.package_directory=self.path/'pairs';self.ctrl.package_directory.mkdir(mode=0o700)
+        self.ctrl.package_directory=self.path/'pairs';main.ensure_private_directory(self.ctrl.package_directory)
         key=Ed25519PrivateKey.generate();public=key.public_key().public_bytes(serialization.Encoding.Raw,serialization.PublicFormat.Raw)
         body={'request_id':'ab'*16,'server_id':'S1','a_public':list(public),'message':'申请'}
         first=json.loads((await self.ctrl.online_begin(Request('', '', body))).body)
@@ -302,7 +310,7 @@ class Rooms(unittest.IsolatedAsyncioTestCase):
         await self.ctrl.online_status(Request('', '', {'request_id':body['request_id']}))
         self.assertEqual(len(list(self.ctrl.package_directory.iterdir())),1)
     async def test_prune_only_old_never_submitted_drafts(self):
-        self.ctrl.online_dir.mkdir(mode=0o700);now=int(time.time())
+        main.ensure_private_directory(self.ctrl.online_dir);now=int(time.time())
         def write(ident,submitted,created):
             value={'schema':1,'request_id':ident,'created':created}
             if submitted is not None:value['submitted']=submitted
@@ -312,7 +320,7 @@ class Rooms(unittest.IsolatedAsyncioTestCase):
         self.assertFalse((self.ctrl.online_dir/('a'*32+'.json')).exists())
         for ident in ('b','c','d'):self.assertTrue((self.ctrl.online_dir/(ident*32+'.json')).exists())
     async def test_reconcile_old_submitted_requests_respects_server_status(self):
-        self.ctrl.package_directory=self.path/'pairs';self.ctrl.package_directory.mkdir(mode=0o700);now=int(time.time());items={}
+        self.ctrl.package_directory=self.path/'pairs';main.ensure_private_directory(self.ctrl.package_directory);now=int(time.time());items={}
         for digit in ('a','b','c'):
             key=Ed25519PrivateKey.generate();public=key.public_key().public_bytes(serialization.Encoding.Raw,serialization.PublicFormat.Raw)
             body={'request_id':digit*32,'server_id':'S1','a_public':list(public),'message':''}
@@ -328,7 +336,7 @@ class Rooms(unittest.IsolatedAsyncioTestCase):
         self.assertFalse((self.ctrl.online_dir/('b'*32+'.json')).exists());self.assertNotIn(items['b']['pair_id'],self.ctrl.pairs)
         self.assertTrue((self.ctrl.online_dir/('c'*32+'.json')).exists())
     async def test_offline_requests_do_not_starve_other_reconciliation(self):
-        self.ctrl.package_directory=self.path/'pairs';self.ctrl.package_directory.mkdir(mode=0o700);now=int(time.time())
+        self.ctrl.package_directory=self.path/'pairs';main.ensure_private_directory(self.ctrl.package_directory);now=int(time.time())
         for digit in ('a','b','c','d','e'):
             key=Ed25519PrivateKey.generate();public=key.public_key().public_bytes(serialization.Encoding.Raw,serialization.PublicFormat.Raw)
             body={'request_id':digit*32,'server_id':'S1','a_public':list(public),'message':''};await self.ctrl.online_begin(Request('','',body))

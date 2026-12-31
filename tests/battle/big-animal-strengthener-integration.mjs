@@ -1,3 +1,4 @@
+import {raceWithTimeout} from '../support/race-timeout.mjs';
 import {flatBattleFixture} from '../support/battle-config.mjs';
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
@@ -14,14 +15,14 @@ const a=['protective_bird','crystal_ball','troll','spell_copy','biting_cat','ran
 const b=['area_heal','explosive_firework','hiding_fog','healing_drip','small_shield','randomized_book','card_stealer','big_shield'];
 const deck=(cards,echo)=>({cards:cards.map(kind=>({kind,level:18})),companions:[{kind:'resource_painter',level:18}],echo});
 const loadouts=join(dir,'loadouts.json');await writeFile(loadouts,JSON.stringify([deck(a,'big_animal_strengthener'),deck(b,null)]));
-const port=await new Promise(resolve=>{const s=net.createServer().listen(0,'127.0.0.1',()=>{const n=s.address().port;s.close(()=>resolve(n));});});
+const port = process.env.CG_TEST_LEASED_PORT ? Number(process.env.CG_TEST_LEASED_PORT) : await new Promise(resolve=>{const s=net.createServer().listen(0,'127.0.0.1',()=>{const n=s.address().port;s.close(()=>resolve(n));});});
 const server=spawn('server/target/debug/common-ground-server',[],{env:{...process.env,CG_SERVER_PORT:String(port),CG_BATTLE_CONFIG:config,CG_PLAYER_LOADOUTS:loadouts},stdio:['ignore','pipe','pipe']});
 let stderr='';server.stderr.on('data',chunk=>stderr+=chunk);
 const sockets=[];
 async function until(f,label){for(let i=0;i<500;i++){const x=f();if(x)return x;await delay(20);}throw Error(label);}
 async function connect(){const ws=new WebSocket(`ws://127.0.0.1:${port}`),frames=[];sockets.push(ws);ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.type==='snapshot'){frames.push(m);ws.send(JSON.stringify({type:'ack',seq:m.seq,token:m.ack_token}));}};await new Promise((r,j)=>{ws.onopen=r;ws.onerror=j});return{ws,frames};}
 try{
- await Promise.race([new Promise((r,j)=>{server.stdout.once('data',r);server.once('exit',c=>j(Error(`server ${c}: ${stderr}`)));}),delay(5000).then(()=>{throw Error('startup timeout');})]);
+ await raceWithTimeout(new Promise((r,j)=>{server.stdout.once('data',r);server.once('exit',c=>j(Error(`server ${c}: ${stderr}`)));}), 5000, ()=>{throw Error('startup timeout');});
  const first=await connect(),second=await connect();
  const a0=await until(()=>first.frames.find(f=>f.private),'first snapshot');
  assert.equal(a0.private.echo,'big_animal_strengthener');

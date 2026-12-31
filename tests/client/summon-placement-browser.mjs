@@ -1,6 +1,7 @@
+import {raceWithTimeout} from '../support/race-timeout.mjs';
 import {flatBattleFixture} from '../support/battle-config.mjs';
 import assert from 'node:assert/strict';
-import {spawn} from 'node:child_process';
+import {spawn} from '../support/process.mjs';
 import {mkdtemp,readFile,writeFile,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';import {join} from 'node:path';import net from 'node:net';
 import {setTimeout as delay} from 'node:timers/promises';
@@ -15,7 +16,7 @@ const config=join(dir,'battle.json');await writeFile(config,JSON.stringify(cfg))
 const env={...process.env,CG_SERVER_PORT:String(serverPort),CG_BATTLE_CONFIG:config};
 const server=spawn('server/target/debug/common-ground-server',[],{env,stdio:['ignore','pipe','pipe']}),vite=spawn('client/node_modules/.bin/vite',['--config','client/vite.config.js','--host','127.0.0.1','--port',String(webPort),'client'],{env:process.env.CG_TEST_CONFIG_MISMATCH==='1'?{...process.env,CG_SERVER_PORT:String(serverPort)}:env,stdio:'ignore'});let browser;
 try {
- await Promise.race([new Promise((resolve,reject)=>{server.stdout.once('data',resolve);server.once('exit',code=>reject(Error(`server exit ${code}`)));}),delay(5000).then(()=>{throw Error('server startup');})]);
+ await raceWithTimeout(new Promise((resolve,reject)=>{server.stdout.once('data',resolve);server.once('exit',code=>reject(Error(`server exit ${code}`)));}), 5000, ()=>{throw Error('server startup');});
  for(let i=0;i<100;i++){try{await fetch(`http://127.0.0.1:${webPort}/`);break;}catch{await delay(50);}}
  browser=await chromium.launch({...(process.env.CG_CHROME_PATH ? {executablePath:process.env.CG_CHROME_PATH} : {channel:'chrome'}),headless:true});const pages=[];
  for(const [mode,viewport] of [['desktop',{width:1440,height:900}],['mobile',{width:844,height:390}]]){

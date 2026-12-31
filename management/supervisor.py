@@ -2,9 +2,12 @@
 import ipaddress, json, os, signal, socket, subprocess, sys, threading, time
 from datetime import datetime
 from pathlib import Path
+from runtime_paths import server_executable
 from urllib.parse import urlsplit
 
 ROOT=Path(__file__).resolve().parent.parent
+sys.path.insert(0,str(ROOT))
+from platform_support.secure_files import read_private_file
 
 from domain_display import display_label
 
@@ -50,7 +53,7 @@ def admin_summary(data):
 
 def run(kind):
     if len(sys.argv)!=2:raise SystemExit(f'usage: {Path(sys.argv[0]).name} CONFIG.json')
-    cfg=json.loads(Path(sys.argv[1]).read_text());env=os.environ.copy()
+    cfg=json.loads(read_private_file(sys.argv[1],1024*1024));env=os.environ.copy()
     def val(name,default=None):
         v=cfg.get(name,default)
         if v is None:raise ValueError(f'missing configuration: {name}')
@@ -61,7 +64,7 @@ def run(kind):
         if cfg.get('package_directory'):server_env['CG_AUTH_PACKAGE_DIR']=str(cfg['package_directory'])
         upstream_host,upstream_port=gateway_upstream('server',cfg,env)
         gateway_env={'CG_GATEWAY_SERVER_HOST':upstream_host,'CG_GATEWAY_SERVER_PORT':upstream_port,'CG_GATEWAY_BIND_HOST':os.environ.get('CG_SERVER_GATEWAY_HOST',val('gateway_host','127.0.0.1')),'CG_GATEWAY_BIND_PORT':gateway_port,'CG_GATEWAY_MANAGEMENT_SECRET_FILE':val('management_secret'),'CG_GATEWAY_BATTLE_SECRET_FILE':val('battle_secret'),'CG_GATEWAY_MANAGEMENT_ACCESS_FILE':val('gateway_access_secret'),'CG_GATEWAY_MANAGEMENT_REMOTE':os.environ.get('CG_GATEWAY_MANAGEMENT_REMOTE','1' if cfg.get('allow_remote_management') is True else '0'),'CG_GATEWAY_MANAGEMENT_HOST':os.environ.get('CG_GATEWAY_MANAGEMENT_HOST',val('management_gateway_host','127.0.0.1')),'CG_GATEWAY_MANAGEMENT_PORT':os.environ.get('CG_GATEWAY_MANAGEMENT_PORT',val('management_gateway_port',int(gateway_port)+2))}
-        commands=[('Server',[val('server_binary',ROOT/'server/target/debug/common-ground-server')],server_env),('Server Gateway',[sys.executable,str(ROOT/'gateway/server_gateway.py')],gateway_env)]
+        commands=[('Server',[val('server_binary',server_executable(ROOT))],server_env),('Server Gateway',[sys.executable,str(ROOT/'gateway/server_gateway.py')],gateway_env)]
     else:
         port=val('controller_port',9002);gateway_port=val('gateway_port',9003)
         from local_route import local_environment
@@ -74,6 +77,9 @@ def run(kind):
         nonlocal stopping
         stopping=True
     signal.signal(signal.SIGINT,stop);signal.signal(signal.SIGTERM,stop)
+    from process_control import watch_stop
+    watch_stop(stop,os.environ)
+    env.pop('CG_SUPERVISOR_STOP_FD',None);env.pop('CG_SUPERVISOR_STOP_HANDLE',None)
     def log(name,stream):
         for line in iter(stream.readline,''):
             if name=='Server' and line.startswith('Snapshot ') and 'stalled_disconnect' not in line and env.get('CG_VERBOSE')!='1':continue
@@ -89,14 +95,8 @@ def run(kind):
                 if (row.get('outcome')!='pending')==history:rows.append(row)
             return {'type':'request_history' if history else 'pending_list','requests':rows}
         def request(payload):
-            with socket.socket(socket.AF_UNIX,socket.SOCK_STREAM) as connection:
-                connection.settimeout(5);connection.connect(val('admin_socket'));connection.sendall(json.dumps(payload).encode());connection.shutdown(socket.SHUT_WR)
-                chunks=[]
-                while True:
-                    part=connection.recv(65536)
-                    if not part:break
-                    chunks.append(part)
-            return json.loads(b''.join(chunks))
+            from admin_endpoint import admin_request
+            return admin_request(val('admin_socket'),payload)
         if not joint:
             print('服务器 管理：pending-list | request-history | approve 申请编号 | reject 申请编号 | code-create 秒数 备注 | code-list | code-cancel 编号 | auth-list | revoke 授权编号',flush=True)
             print('cg-server> ',end='',flush=True)
@@ -144,7 +144,12 @@ def run(kind):
                 print(admin_summary(result),flush=True)
             except (OSError,ValueError,KeyError,TypeError) as error:print('服务器 管理失败：',error,flush=True)
             finally:print('__CG_COMMAND_DONE__' if joint else 'cg-server> ',end='\n' if joint else '',flush=True)
+    admin_endpoint=None
     try:
+        if kind=='server':
+            from admin_endpoint import AdminEndpoint
+            admin_endpoint=AdminEndpoint(val('admin_socket'))
+            commands[0][2].update(admin_endpoint.environment)
         for index,(name,command,extra) in enumerate(commands):
             child=subprocess.Popen(command,cwd=ROOT,env={**env,**extra,'PYTHONUNBUFFERED':'1'},stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,bufsize=1)
             children.append((name,child));threading.Thread(target=log,args=(name,child.stdout),daemon=True).start()
@@ -175,5 +180,6 @@ def run(kind):
         for _,child in reversed(children):
             try:child.wait(timeout=5)
             except subprocess.TimeoutExpired:child.kill();child.wait()
+        if admin_endpoint is not None:admin_endpoint.close()
 
 if __name__=='__main__':raise SystemExit('use start_server.py or start_controller.py')

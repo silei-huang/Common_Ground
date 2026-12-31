@@ -1,3 +1,4 @@
+import {raceWithTimeout} from '../support/race-timeout.mjs';
 import assert from 'node:assert/strict';import {spawn} from 'node:child_process';
 import {mkdtemp,readFile,writeFile,rm} from 'node:fs/promises';import {tmpdir} from 'node:os';import {join} from 'node:path';import net from 'node:net';import {setTimeout as delay} from 'node:timers/promises';
 import {flatBattleFixture} from '../support/battle-config.mjs';
@@ -5,9 +6,9 @@ import {summonPlacementPreview} from '../../client/src/summon-preview.ts';
 import {CardDictionary} from '../../client/src/card-dictionary.ts';
 const dir=await mkdtemp(join(tmpdir(),'cg-preview-mismatch-')),base=JSON.parse(await readFile('server/config/battle.json','utf8'));
 async function scenario(range,radius){const cfg=flatBattleFixture(structuredClone(base));Object.assign(cfg,{test_deck:Array(8).fill('troll'),mana_initial:10,player_attack_range:1,player_max_health:100000});cfg.test_card_levels.troll=18;cfg.card_definitions.troll.max_cast_distance=range;cfg.card_definitions.troll.parameters.radius=radius;
- const path=join(dir,range+'.json');await writeFile(path,JSON.stringify(cfg));const port=await new Promise(r=>{const s=net.createServer().listen(0,'127.0.0.1',()=>{const p=s.address().port;s.close(()=>r(p));});});
+ const path=join(dir,range+'.json');await writeFile(path,JSON.stringify(cfg));const port = process.env.CG_TEST_LEASED_PORT ? Number(process.env.CG_TEST_LEASED_PORT) : await new Promise(r=>{const s=net.createServer().listen(0,'127.0.0.1',()=>{const p=s.address().port;s.close(()=>r(p));});});
  const server=spawn('server/target/debug/common-ground-server',[],{env:{...process.env,CG_SERVER_PORT:String(port),CG_BATTLE_CONFIG:path},stdio:['ignore','pipe','pipe']}),sockets=[];
- try{await Promise.race([new Promise((r,j)=>{server.stdout.once('data',r);server.once('exit',c=>j(Error('server exit '+c)));}),delay(5000).then(()=>{throw Error('server timeout')})]);
+ try{await raceWithTimeout(new Promise((r,j)=>{server.stdout.once('data',r);server.once('exit',c=>j(Error('server exit '+c)));}), 5000, ()=>{throw Error('server timeout')});
   async function connect(compact){const ws=new WebSocket(`ws://127.0.0.1:${port}`),frames=[],dict=new CardDictionary();sockets.push(ws);ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.type==='snapshot'){frames.push(compact?dict.restore(m):m);ws.send(JSON.stringify({type:'ack',seq:m.seq,token:m.ack_token}));}};await new Promise((r,j)=>{ws.onopen=r;ws.onerror=j});if(compact)ws.send(JSON.stringify({type:'card_format',format:'ids-v1',config_hash:'mismatched'}));return{ws,frames};}
   const a=await connect(true),b=await connect(false);async function until(f){for(let i=0;i<300;i++){const v=f();if(v)return v;await delay(20)}throw Error('timeout')};
   const initial=await until(()=>a.frames.find(f=>f.tick>0&&f.private.hand.some(c=>c.kind==='troll'&&c.available&&c.placement)));const card=initial.private.hand.find(c=>c.kind==='troll');a.ws.send(JSON.stringify({type:'cast_card',card_id:card.id,x:160,y:80}));

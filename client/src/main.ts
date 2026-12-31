@@ -105,18 +105,10 @@ async function startBattle(entry?: BattleEntry, existing?: WebSocket) {
       "30",
       "20",
       "15",
-      "12",
-      "10",
-      "7.5",
-      "6",
-      "5",
-      "4",
-      "3",
-      "2",
-      "1",
     ].includes(savedRate)
   )
     networkRate.value = savedRate;
+  else if (savedRate) localStorage.setItem("cg-network-rate", networkRate.value);
   const unbindDisplayMode = bindDisplayMode(modeSelect);
   let cardDictionary = new CardDictionary(definitions),
     visualEffects = new VisualEffects(cfg.disarmEffect),
@@ -1108,7 +1100,7 @@ async function startBattle(entry?: BattleEntry, existing?: WebSocket) {
     socket?.close();
   };
 }
-const battleMarkup = `<canvas id="field" aria-label="战场与卡牌"></canvas><aside id="debug"><span id="status">正在连接…</span><button id="return-launcher" hidden>返回主页</button><details><summary>诊断</summary><span id="diagnostics">诊断数据收集中…</span></details><label>布局 <select id="layout-mode"><option value="auto">自动</option><option value="desktop">电脑</option><option value="mobile">手机</option></select></label><label>网络更新频率 <select id="network-rate">${["60", "30", "20", "15", "12", "10", "7.5", "6", "5", "4", "3", "2", "1"].map((x) => `<option value="${x}">${x} Hz</option>`).join("")}</select></label></aside><div id="battle-actions"><button id="rescue-teammate" hidden>救援队友</button></div>`;
+const battleMarkup = `<canvas id="field" aria-label="战场与卡牌"></canvas><aside id="debug"><span id="status">正在连接…</span><button id="return-launcher" hidden>返回主页</button><details><summary>诊断</summary><span id="diagnostics">诊断数据收集中…</span></details><label>布局 <select id="layout-mode"><option value="auto">自动</option><option value="desktop">电脑</option><option value="mobile">手机</option></select></label><label>网络更新频率 <select id="network-rate">${["60", "30", "20", "15"].map((x) => `<option value="${x}">${x} Hz</option>`).join("")}</select></label></aside><div id="battle-actions"><button id="rescue-teammate" hidden>救援队友</button></div>`;
 const app = document.querySelector<HTMLElement>("#app")!;
 let advertisedController: string | null = null;
 let inBattle = false,

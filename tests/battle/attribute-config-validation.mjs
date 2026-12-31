@@ -5,7 +5,7 @@ import {mkdtemp, readFile, rm, writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 
-const dir = await mkdtemp(join(tmpdir(), 'cg-m69-config-'));
+const dir = await mkdtemp(join(tmpdir(), 'cg-attribute-config-'));
 const defaults = flatBattleFixture(JSON.parse(await readFile('server/config/battle.json', 'utf8')));
 try {
   for (const effect of ['virtual', 'not_registered']) {

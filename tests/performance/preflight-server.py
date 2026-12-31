@@ -4,7 +4,7 @@ from pathlib import Path
 from aiohttp import web
 ROOT=Path(__file__).resolve().parents[2];sys.path.insert(0,str(ROOT/'gateway'));import controller_gateway
 async def main():
- with tempfile.TemporaryDirectory(prefix='cg-m517-cors-') as tmp:
+ with tempfile.TemporaryDirectory(prefix='cg-performance-cors-') as tmp:
   secret=Path(tmp)/'secret';secret.write_text('a'*64);secret.chmod(0o600);counts={'options':0,'get':0,'request_body_bytes':0,'response_body_bytes':0,'options_request_header_bytes':0,'get_request_header_bytes':0,'options_response_header_bytes':0,'get_response_header_bytes':0}
   async def upstream(request):return web.json_response({'joined':[True,True],'ready':[False,False],'generation':1})
   app=web.Application();app.router.add_get('/rooms/{room}',upstream);u=web.AppRunner(app);await u.setup();us=web.TCPSite(u,'127.0.0.1',0);await us.start();up=us._server.sockets[0].getsockname()[1]

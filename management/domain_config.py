@@ -1,7 +1,9 @@
 """Conservative, atomic single-domain listener configuration."""
-import fcntl,json,os,stat,tempfile,ipaddress
+import json,os,ipaddress,secrets
+from file_lock import lock_exclusive_nonblocking
 from domain_process import endpoint
 from cg_cli import read_private
+from platform_support.secure_files import close_private_lock, open_private_lock, replace_private_file, write_private_file
 
 def configure(kind,dest,args):
     if kind not in ('server','controller'):raise ValueError('不支持的组件')
@@ -12,11 +14,9 @@ def configure(kind,dest,args):
     for key in ('server_port','controller_port','gateway_port','management_gateway_port','gateway_host','management_gateway_host'):
         if key not in fields and getattr(args,key,None) is not None:raise ValueError('不属于此组件的配置项')
     _,lock=endpoint(kind,dest)
-    fd=os.open(lock,os.O_RDWR|os.O_CREAT|getattr(os,'O_NOFOLLOW',0),0o600)
+    fd,guard=open_private_lock(lock)
     try:
-        info=os.fstat(fd)
-        if not stat.S_ISREG(info.st_mode) or info.st_uid!=os.geteuid() or info.st_mode&0o077:raise ValueError('不可信管理锁')
-        try:fcntl.flock(fd,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        try:lock_exclusive_nonblocking(fd)
         except BlockingIOError:raise ValueError('请先停止组件')
         data=read_private(path)
         changes={k:getattr(args,k) for k in fields if getattr(args,k,None) is not None}
@@ -31,11 +31,11 @@ def configure(kind,dest,args):
                 host=changes[key]
                 if host!='localhost':ipaddress.ip_address(host)
                 if key=='management_gateway_host' and host not in ('localhost','127.0.0.1','::1') and not data.get('allow_remote_management'):raise ValueError('远程管理未启用')
-        out,tmp=tempfile.mkstemp(prefix='.configure-',dir=dest)
+        tmp=dest/('.configure-'+secrets.token_hex(16)+'.tmp');created=False
         try:
-            with os.fdopen(out,'w') as stream:json.dump(data,stream,ensure_ascii=False,indent=2);stream.flush();os.fsync(stream.fileno())
-            os.replace(tmp,path)
+            write_private_file(tmp,json.dumps(data,ensure_ascii=False,indent=2).encode('utf-8'));created=True
+            replace_private_file(tmp,path);created=False
         finally:
-            if os.path.exists(tmp):os.unlink(tmp)
+            if created:tmp.unlink(missing_ok=True)
         print('监听配置已更新；身份及授权数据未修改。对接地址不会自动变更，请核对其他组件配置。')
-    finally:os.close(fd)
+    finally:close_private_lock(fd,guard)

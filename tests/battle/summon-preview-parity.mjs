@@ -1,3 +1,4 @@
+import {raceWithTimeout} from '../support/race-timeout.mjs';
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
 import {mkdtemp,readFile,writeFile,rm} from 'node:fs/promises';
@@ -11,10 +12,10 @@ async function scenario(kind,name,count,companion=false){
  const cfg=flatBattleFixture(structuredClone(source));Object.assign(cfg,{test_deck:Array(8).fill(companion?'test_instant':kind),mana_initial:10,player_attack_range:1,player_max_health:100000});cfg.test_card_levels[kind]=18;if(companion){cfg.test_companions=[kind];cfg.companion_initial_cooldown=.05;}
  if(kind==='self_protecting_statue')cfg.card_definitions[kind].parameters.move_speed=0;
  const path=join(dir,kind+'.json');await writeFile(path,JSON.stringify(cfg));
- const port=await new Promise(r=>{const s=net.createServer().listen(0,'127.0.0.1',()=>{const p=s.address().port;s.close(()=>r(p));});});
+ const port = process.env.CG_TEST_LEASED_PORT ? Number(process.env.CG_TEST_LEASED_PORT) : await new Promise(r=>{const s=net.createServer().listen(0,'127.0.0.1',()=>{const p=s.address().port;s.close(()=>r(p));});});
  const server=spawn('server/target/debug/common-ground-server',[],{env:{...process.env,CG_SERVER_PORT:String(port),CG_BATTLE_CONFIG:path},stdio:['ignore','pipe','pipe']}),sockets=[];
  try{
-  await Promise.race([new Promise((r,j)=>{server.stdout.once('data',r);server.once('exit',c=>j(Error('server exit '+c)));}),delay(5000).then(()=>{throw Error('server timeout')})]);
+  await raceWithTimeout(new Promise((r,j)=>{server.stdout.once('data',r);server.once('exit',c=>j(Error('server exit '+c)));}), 5000, ()=>{throw Error('server timeout')});
   async function connect(){const ws=new WebSocket(`ws://127.0.0.1:${port}`),frames=[];sockets.push(ws);ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.type==='snapshot'){frames.push(m);ws.send(JSON.stringify({type:'ack',seq:m.seq,token:m.ack_token}));}};await new Promise((r,j)=>{ws.onopen=r;ws.onerror=j});return {ws,frames};}
   const a=await connect(),b=await connect();
   async function until(f){for(let n=0;n<350;n++){const v=f();if(v)return v;await delay(20)}throw Error('timeout '+kind)}

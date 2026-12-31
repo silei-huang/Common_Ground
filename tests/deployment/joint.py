@@ -12,7 +12,7 @@ def port():
 class Joint(unittest.TestCase):
  def test_joint_terminal_exposes_live_server_management(self):
   with tempfile.TemporaryDirectory() as tmp:
-   root=Path(tmp)/'state';ports=[port() for _ in range(6)];env={**os.environ,'HOME':tmp,'CG_VERBOSE':'1'}
+   tmp=str(Path(tmp).resolve());root=Path(tmp)/'state';ports=[port() for _ in range(6)];env={**os.environ,'HOME':tmp,'CG_VERBOSE':'1'}
    options=['--server-port',str(ports[0]),'--server-gateway-port',str(ports[1]),'--controller-port',str(ports[2]),'--controller-gateway-port',str(ports[3]),'--web-port',str(ports[4]),'--management-gateway-port',str(ports[5])]
    subprocess.run([str(ROOT/'cg'),'setup','--data-dir',str(root),*options],cwd=ROOT,env=env,check=True,stdin=subprocess.DEVNULL,capture_output=True)
    master,slave=pty.openpty();process=subprocess.Popen([str(ROOT/'cg'),'start','--data-dir',str(root)],cwd=ROOT,env=env,stdin=slave,stdout=slave,stderr=slave);os.close(slave)
@@ -83,7 +83,7 @@ class Joint(unittest.TestCase):
     os.close(master)
  def test_setup_health_stop_and_independent_listener(self):
   with tempfile.TemporaryDirectory() as tmp:
-   root=Path(tmp)/'state';ports=[port() for _ in range(6)]
+   tmp=str(Path(tmp).resolve());root=Path(tmp)/'state';ports=[port() for _ in range(6)]
    args=['--server-port',str(ports[0]),'--server-gateway-port',str(ports[1]),'--controller-port',str(ports[2]),'--controller-gateway-port',str(ports[3]),'--web-port',str(ports[4]),'--management-gateway-port',str(ports[5])]
    env={**os.environ,'HOME':tmp}
    def command(action,extra=()):return subprocess.run([str(ROOT/'cg'),action,'--data-dir',str(root),*extra],cwd=ROOT,env=env,stdin=subprocess.DEVNULL,capture_output=True,text=True,timeout=15)
@@ -92,7 +92,9 @@ class Joint(unittest.TestCase):
    (root/'joint.json').unlink();old_config=(root/'server/start.json').read_bytes()
    for action in ('setup','start'):
     result=command(action);self.assertNotEqual(result.returncode,0);self.assertIn('./cg dev-reset',result.stderr)
-   self.assertEqual((root/'server/start.json').read_bytes(),old_config);(root/'joint.json').write_bytes(before)
+   self.assertEqual((root/'server/start.json').read_bytes(),old_config)
+   from platform_support.secure_files import create_private_file
+   create_private_file(root/'joint.json',before)
    process=subprocess.Popen([str(ROOT/'cg'),'start','--data-dir',str(root)],cwd=ROOT,env=env,stdout=subprocess.DEVNULL,stderr=subprocess.PIPE)
    try:
     end=time.monotonic()+20;report={}
@@ -100,14 +102,15 @@ class Joint(unittest.TestCase):
      status=command('status')
      if status.returncode==0:
       report=json.loads(status.stdout)
-      if len(report['components'])==6 and all(report['components'].values()):break
+      if len(report.get('components',{}))==6 and all(report['components'].values()):break
      self.assertIsNone(process.poll(),process.stderr.read().decode() if process.poll() is not None else '')
      time.sleep(.1)
     self.assertTrue(report.get('components') and all(report['components'].values()),report)
     self.assertTrue(report['components']['server_management_gateway']);self.assertEqual(report['ports']['server_management_gateway'],ports[5])
     self.assertNotEqual(command('dev-reset',['--confirm','RESET']).returncode,0);self.assertIsNone(process.poll())
     stopped=command('stop');self.assertEqual(stopped.returncode,0,stopped.stderr);process.wait(timeout=10)
-    self.assertNotEqual(command('status').returncode,0)
+    stopped_status=command('status');self.assertEqual(stopped_status.returncode,0,stopped_status.stderr)
+    self.assertFalse(json.loads(stopped_status.stdout)['running'])
     unknown=root/'joint.sock';unknown.write_text('do not remove');refused=command('start');self.assertNotEqual(refused.returncode,0);self.assertEqual(unknown.read_text(),'do not remove');unknown.unlink()
     stale=socket.socket(socket.AF_UNIX,socket.SOCK_STREAM);stale.bind(str(root/'joint.sock'));stale.close()
     restarted=subprocess.Popen([str(ROOT/'cg'),'start','--data-dir',str(root)],cwd=ROOT,env=env,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)
@@ -115,7 +118,8 @@ class Joint(unittest.TestCase):
      deadline=time.monotonic()+20
      while time.monotonic()<deadline:
       check=command('status')
-      if check.returncode==0 and all(json.loads(check.stdout)['components'].values()):break
+      state=json.loads(check.stdout) if check.returncode==0 else {}
+      if len(state.get('components',{}))==6 and all(state['components'].values()):break
       self.assertIsNone(restarted.poll(),restarted.stdout.read() if restarted.poll() is not None else '');time.sleep(.1)
      else:self.fail('restart after stale socket did not become healthy')
      restarted.send_signal(signal.SIGINT);output,_=restarted.communicate(timeout=15);self.assertEqual(restarted.returncode,0);self.assertNotIn('Traceback',output);self.assertIn('联合服务已停止',output)
@@ -126,7 +130,7 @@ class Joint(unittest.TestCase):
     process.stderr.close()
  def test_explicit_reset_refuses_unknown_data_and_creates_new_identity(self):
   with tempfile.TemporaryDirectory() as tmp:
-   root=Path(tmp)/'state';env={**os.environ,'HOME':tmp};args=['--data-dir',str(root)]
+   tmp=str(Path(tmp).resolve());root=Path(tmp)/'state';env={**os.environ,'HOME':tmp};args=['--data-dir',str(root)]
    def run(action,*extra):return subprocess.run([str(ROOT/'cg'),action,*args,*extra],cwd=ROOT,env=env,stdin=subprocess.DEVNULL,capture_output=True,text=True,timeout=15)
    self.assertEqual(run('setup').returncode,0)
    old=json.loads((root/'server/start.json').read_text())['server_id'];unrelated=Path(tmp)/'personal.txt';unrelated.write_text('keep')
@@ -137,15 +141,15 @@ class Joint(unittest.TestCase):
     listener.bind(str(sockpath));listener.listen();self.assertNotEqual(run('dev-reset','--confirm','RESET').returncode,0)
     lock.touch(mode=0o600);self.assertNotEqual(run('dev-reset','--confirm','RESET').returncode,0);self.assertTrue(sockpath.exists())
    finally:listener.close();sockpath.unlink();lock.unlink(missing_ok=True)
-   pending=root/'controller'/'online-pending';pending.mkdir();(pending/('a'*32+'.json')).write_text('{}')
+   pending=root/'controller'/'online-pending';pending.mkdir(mode=0o700);(pending/('a'*32+'.json')).write_text('{}');(pending/('a'*32+'.json')).chmod(0o600)
    unknown=pending/'personal.json';unknown.write_text('keep');self.assertNotEqual(run('dev-reset','--confirm','RESET').returncode,0);self.assertTrue(unknown.exists());unknown.unlink()
    self.assertEqual(run('dev-reset','--confirm','RESET').returncode,0);self.assertFalse(root.exists());self.assertEqual(unrelated.read_text(),'keep')
    self.assertEqual(run('setup').returncode,0);self.assertNotEqual(old,json.loads((root/'server/start.json').read_text())['server_id'])
  def test_default_reset_lists_current_and_legacy_paths_before_confirmation(self):
   with tempfile.TemporaryDirectory() as tmp:
-   home=Path(tmp);env={**os.environ,'HOME':tmp};current=home/'.common-ground';legacy=home/'.common-ground-dev'
+   home=Path(tmp).resolve();env={**os.environ,'HOME':str(home)};current=home/'.common-ground';legacy=home/'.common-ground-dev'
    subprocess.run([str(ROOT/'cg'),'setup'],cwd=ROOT,env=env,check=True,stdin=subprocess.DEVNULL,capture_output=True)
-   legacy.mkdir();(legacy/'server-ledger.json').write_text('{}');outside=home/'unrelated.txt';outside.write_text('keep')
+   legacy.mkdir(mode=0o700);(legacy/'server-ledger.json').write_text(json.dumps({'schema':1,'server_id':'synthetic','registrations':[],'nonces':[],'requests':[]}));(legacy/'server-ledger.json').chmod(0o600);outside=home/'unrelated.txt';outside.write_text('keep')
    preview=subprocess.run([str(ROOT/'cg'),'dev-reset'],cwd=ROOT,env=env,stdin=subprocess.DEVNULL,capture_output=True,text=True,timeout=15)
    self.assertNotEqual(preview.returncode,0);self.assertIn(str(current),preview.stdout);self.assertIn(str(legacy),preview.stdout);self.assertTrue(current.exists());self.assertTrue(legacy.exists())
    result=subprocess.run([str(ROOT/'cg'),'dev-reset','--confirm','RESET'],cwd=ROOT,env=env,stdin=subprocess.DEVNULL,capture_output=True,text=True,timeout=15)

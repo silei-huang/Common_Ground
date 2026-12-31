@@ -1,3 +1,5 @@
 #!/bin/sh
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
-exec python3 "$ROOT/management/component_web.py" "$@"
+PYTHON="$ROOT/controller/.venv/bin/python"
+if [ ! -x "$PYTHON" ]; then PYTHON=python3; fi
+exec "$PYTHON" "$ROOT/management/component_web.py" "$@"

@@ -1,6 +1,8 @@
 """Component-scoped dependency preparation and source updates."""
 import argparse, json, os, shutil, subprocess, sys
 from pathlib import Path
+from console_io import configure_console_output
+from runtime_paths import npm_command, requires_posix_c_compiler, venv_python
 from versioning import version_info,record_build,all_versions,build_commit
 ROOT=Path(__file__).resolve().parent.parent
 
@@ -9,11 +11,12 @@ def run(*args,env=None):
     subprocess.run(list(map(str,args)),cwd=ROOT,check=True,env=env)
 
 def missing_tools(kinds):
-    tools=[('Python 3',('python3',),'python','python3')]
+    tools=[('Python 3',(sys.executable,),'python','python3')]
     if set(kinds)&{'server','controller'}:
         tools.append(('Python venv/pip',(), 'python','python3-venv'))
     if 'server' in kinds:
-        tools.extend([('Rust/Cargo',('rustc','cargo'),'rust','rustc cargo'),('C compiler',('cc',),None,'build-essential')])
+        tools.append(('Rust/Cargo',('rustc','cargo'),'rust','rustc cargo'))
+        if requires_posix_c_compiler():tools.append(('C compiler',('cc',),None,'build-essential'))
     if 'web' in kinds:tools.append(('Node.js/npm',('node','npm'),'node','nodejs npm'))
     missing=[]
     for item in tools:
@@ -58,20 +61,26 @@ def optional(command,description,interactive):
     return shutil.which(command)
 
 def prepare(kind):
+    if os.environ.get('CG_DISTRIBUTION')=='1':
+        from versioning import require_builds
+        require_builds(*(('server','controller','web') if kind=='all' else (kind,)))
+        return
     kinds=('server','controller','web') if kind=='all' else (kind,)
     confirm_required(kinds)
     commit=build_commit()
     if set(kinds)&{'server','controller'}:
-        python=ROOT/'controller/.venv/bin/python'
-        if not python.exists():run('python3','-m','venv',ROOT/'controller/.venv')
+        python=venv_python(ROOT)
+        if not python.exists():run(sys.executable,'-m','venv',ROOT/'controller/.venv')
         run(python,'-m','pip','install','-r',ROOT/'controller/requirements.txt')
     if 'server' in kinds:
         run('cargo','build','--locked','--manifest-path',ROOT/'server/Cargo.toml')
     if 'web' in kinds:
-        run('npm','--prefix',ROOT/'client','ci');run('npm','--prefix',ROOT/'client','run','build',env={**os.environ,'CG_BUILD_COMMIT':commit or ''})
+        npm=npm_command()
+        run(*npm,'--prefix',ROOT/'client','ci');run(*npm,'--prefix',ROOT/'client','run','build',env={**os.environ,'CG_BUILD_COMMIT':commit or ''})
     for component in kinds:record_build(component,commit)
 
 def update_source():
+    if os.environ.get('CG_DISTRIBUTION')=='1':raise RuntimeError('发行包不能自行更新源码，请安装新的发行包')
     from domain_process import request
     from joint import request as joint_request
     root=Path.home()/'.common-ground'
@@ -90,6 +99,7 @@ def update_source():
     run(git,'merge','--ff-only',upstream)
 
 def main():
+    configure_console_output()
     p=argparse.ArgumentParser();p.add_argument('kind',choices=('server','controller','web','all'));p.add_argument('action',choices=('setup','update','build','version'));p.add_argument('--json',action='store_true');a=p.parse_args()
     try:
         if a.action=='version':

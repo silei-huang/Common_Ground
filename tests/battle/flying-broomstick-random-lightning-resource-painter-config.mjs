@@ -1,6 +1,7 @@
+import {raceWithTimeout} from '../support/race-timeout.mjs';
 import {flatBattleFixture} from '../support/battle-config.mjs';
 import assert from 'node:assert/strict';
-import {spawn} from 'node:child_process';
+import {spawn} from '../support/process.mjs';
 import {mkdtemp,readFile,writeFile,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
@@ -12,7 +13,7 @@ try {
   const path=join(dir,`${kind}.json`);await writeFile(path,JSON.stringify(config));
   const child=spawn('server/target/debug/common-ground-server',[],{env:{...process.env,CG_BATTLE_CONFIG:path},stdio:['ignore','pipe','pipe']});
   let stderr='';child.stderr.on('data',d=>stderr+=d);
-  const code=await Promise.race([new Promise(resolve=>child.once('exit',resolve)),new Promise((_,reject)=>setTimeout(()=>{child.kill();reject(Error('invalid configuration started server'));},3000).unref())]);
+  const code=await raceWithTimeout(new Promise(resolve=>child.once('exit',resolve)),3000,()=>{child.kill();throw Error('invalid configuration started server');});
   assert.notEqual(code,0,kind);assert.match(stderr,/invalid resource configuration/);
  }
  console.log('PASS: invalid level-specific card and companion values rejected on startup');

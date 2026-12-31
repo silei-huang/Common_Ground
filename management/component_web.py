@@ -1,9 +1,10 @@
 """Independent Web lifecycle, configuration and inspection."""
-import argparse, json, os, socket, sys
+import argparse, json, os, secrets, socket, sys
 from pathlib import Path
 from urllib.parse import urlsplit
 from versioning import version_info
 from domain_process import request,serve
+from platform_support.secure_files import ensure_private_directory, ensure_private_tree, replace_private_file, write_private_file
 ROOT=Path(__file__).resolve().parent.parent
 DIR=Path.home()/'.common-ground'/'web'
 CFG=DIR/'config.json'
@@ -21,15 +22,19 @@ def config():
     data=json.loads(CFG.read_text());validate(data['host'],data['port'],data.get('controller_url'));return data
 
 def save(data):
-    DIR.mkdir(parents=True,exist_ok=True,mode=0o700)
+    from platform_support.lifecycle import component_roots,lifecycle_gates
+    with lifecycle_gates(component_roots(DIR)):
+        return _save(data)
+
+def _save(data):
+    ensure_private_tree(DIR);ensure_private_directory(DIR)
     if CFG.exists() and CFG.is_symlink():raise ValueError('网页客户端 配置不能是符号链接')
-    tmp=DIR/('.config-'+str(os.getpid())+'.tmp')
+    tmp=DIR/('.config-'+secrets.token_hex(16)+'.tmp');created=False
     try:
-        fd=os.open(tmp,os.O_CREAT|os.O_EXCL|os.O_WRONLY,0o600)
-        with os.fdopen(fd,'w') as stream:
-            json.dump(data,stream,ensure_ascii=False,indent=2);stream.flush();os.fsync(stream.fileno())
-        os.replace(tmp,CFG)
-    finally:tmp.unlink(missing_ok=True)
+        write_private_file(tmp,json.dumps(data,ensure_ascii=False,indent=2).encode('utf8'));created=True
+        replace_private_file(tmp,CFG);created=False
+    finally:
+        if created:tmp.unlink(missing_ok=True)
 
 def main():
     p=argparse.ArgumentParser(prog='./cg-web', description='Common Ground 命令行管理', formatter_class=argparse.RawDescriptionHelpFormatter, epilog='命令说明：\n  setup       安装依赖并初始化配置\n  update      更新源码并重新构建\n  start       启动服务\n  stop        停止服务\n  status      查看运行状态\n  version     查看版本\n  inspect     检查配置及诊断信息\n  configure   更新配置')

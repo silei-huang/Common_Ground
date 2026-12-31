@@ -1,1 +1,19 @@
 *.pdf binary
+
+*.cmd text eol=crlf
+
+# Exclude local implementation records and metadata from source archives
+/W1-progress.md export-ignore
+/W1-R*-progress.md export-ignore
+._* export-ignore
+__MACOSX export-ignore
+*.vdi export-ignore
+*.vmdk export-ignore
+*.vhd export-ignore
+*.vhdx export-ignore
+*.vbox export-ignore
+*.vbox-prev export-ignore
+*.sav export-ignore
+*.iso export-ignore
+/CG-Windows export-ignore
+/.local-vm export-ignore

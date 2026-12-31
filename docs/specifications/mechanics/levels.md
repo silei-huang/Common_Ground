@@ -22,4 +22,4 @@ V(L) = round(V(Lmax) × 1.07^(L − Lmax))
 - `server/src/cards/formulas.rs`：逐级整数递推及复制等级计算。
 - `server/src/battle/config.rs`：配置和双排覆盖的解析。
 - `server/config/battle.json`：本场实际等级表；每张规格的表是当前配置摘录，并不能替代 服务器 读取的配置。
-- `server/src/player/tests/tests.rs`、`server/src/cards/formulas/tests/tests.rs`：等级与取整相关测试入口。此文档不声称迁移后已运行测试。
+- `server/src/player/tests/tests.rs`、`server/src/cards/formulas/tests/tests.rs`：等级与取整相关测试入口。此处仅列出验证入口，不代表全部场景已通过验收。

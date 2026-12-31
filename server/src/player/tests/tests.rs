@@ -365,6 +365,27 @@ fn mana_limits_and_acceleration() {
     assert!((p.mana - 4.).abs() < 1e-9);
 }
 #[test]
+fn mana_acceleration_crosses_solo_and_duo_thresholds() {
+    let mut c = cfg();
+    assert_eq!(c.late_1v1_seconds, 90.);
+    assert_eq!(c.late_2v2_seconds, 120.);
+    assert_eq!(c.late_mana_multiplier, 1.5);
+    for threshold in [c.late_1v1_seconds, c.late_2v2_seconds] {
+        c.late_1v1_seconds = threshold;
+        let mut p = PlayerData::new(&c, 1);
+        p.mana = 0.;
+        let dt = 1. / 60.;
+        p.update_resources(dt, threshold - dt, 1., &c);
+        assert!((p.mana - dt / c.mana_regen_interval).abs() < 1e-9);
+        p.mana = 0.;
+        p.update_resources(dt, threshold - dt / 2., 1., &c);
+        assert!((p.mana - dt * 1.25 / c.mana_regen_interval).abs() < 1e-9);
+        p.mana = 0.;
+        p.update_resources(dt, threshold, 1., &c);
+        assert!((p.mana - dt * 1.5 / c.mana_regen_interval).abs() < 1e-9);
+    }
+}
+#[test]
 fn natural_intervals_pause_and_resume() {
     let c = cfg();
     let mut p = PlayerData::new(&c, 1);

@@ -3,7 +3,7 @@ import os,shutil,subprocess,tempfile
 from pathlib import Path
 Path('artifacts/network-performance').mkdir(parents=True, exist_ok=True)
 root=Path(__file__).resolve().parents[2];out=root/'artifacts/network-performance/browser-http-before.json'
-with tempfile.TemporaryDirectory(prefix='cg-m517-baseline-') as tmp:
+with tempfile.TemporaryDirectory(prefix='cg-performance-baseline-') as tmp:
  d=Path(tmp)
  for name in ('management','gateway'):
   shutil.copytree(root/name,d/name,ignore=shutil.ignore_patterns('__pycache__'))

@@ -1,28 +1,17 @@
 """Small local-only console for the joint supervisor; no new authorization protocol."""
-import json
 import re
 import select
-import socket
 import sys
 import time
+from console_io import ConsoleInput
 
 CODE_LIFETIME = 600
 POLL_SECONDS = 2
 
 
 def request(path, payload):
-    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as conn:
-        conn.settimeout(5)
-        conn.connect(str(path))
-        conn.sendall(json.dumps(payload).encode())
-        conn.shutdown(socket.SHUT_WR)
-        chunks = []
-        while True:
-            chunk = conn.recv(65536)
-            if not chunk:
-                break
-            chunks.append(chunk)
-        return json.loads(b''.join(chunks))
+    from admin_endpoint import admin_request
+    return admin_request(path, payload)
 
 
 def pending_rows(result, now):
@@ -44,6 +33,15 @@ def run_simple(path, web_url, stopping, children):
     print('输入 1 生成一次性授权码（有效期 10 分钟）。申请到达后自动提示。\n当前申请直接输入 y 批准或 n 拒绝。\n其他管理请使用 ./cg 或 ./cg-public；Ctrl+C 结束本次服务。', flush=True)
     if not sys.stdin.isatty():
         print('当前不是交互终端，简易授权操作不可用。', flush=True)
+    console_input = ConsoleInput(sys.stdin, selector=select.select) if sys.stdin.isatty() else None
+    try:
+        _run_loop(path, stopping, children, console_input)
+    finally:
+        if console_input is not None:
+            console_input.close()
+
+
+def _run_loop(path, stopping, children, console_input):
     active = None
     explicit = False
     rows = {}
@@ -68,9 +66,9 @@ def run_simple(path, web_url, stopping, children):
                     if explicit:
                         print(f"为避免误操作，请输入 y {active} 或 n {active}。", flush=True)
                 failed = False
-            if not select.select([sys.stdin], [], [], 0)[0]:
+            ready, line = console_input.poll()
+            if not ready:
                 continue
-            line = sys.stdin.readline()
             if not line:
                 return
             words = line.strip().split()

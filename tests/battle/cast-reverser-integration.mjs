@@ -1,3 +1,4 @@
+import {raceWithTimeout} from '../support/race-timeout.mjs';
 import {flatBattleFixture} from '../support/battle-config.mjs';
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
@@ -14,7 +15,7 @@ Object.assign(config, {test_deck: Array(5).fill('cast_reverser'), mana_initial: 
 config.test_card_levels.cast_reverser = 18;
 const path = join(dir, 'battle.json');
 await writeFile(path, JSON.stringify(config));
-const port = await new Promise(resolve => {
+const port = process.env.CG_TEST_LEASED_PORT ? Number(process.env.CG_TEST_LEASED_PORT) : await new Promise(resolve => {
   const s = net.createServer().listen(0, '127.0.0.1', () => {
     const p = s.address().port; s.close(() => resolve(p));
   });
@@ -42,10 +43,7 @@ async function connect() {
   return {socket, frames};
 }
 try {
-  await Promise.race([
-    new Promise((resolve, reject) => { server.stdout.once('data', resolve); server.once('exit', code => reject(Error(`server exited ${code}`))); }),
-    delay(5000).then(() => { throw Error('server startup timeout'); })
-  ]);
+  await raceWithTimeout(new Promise((resolve, reject) => { server.stdout.once('data', resolve); server.once('exit', code => reject(Error(`server exited ${code}`))); }), 5000, () => { throw Error('server startup timeout'); });
   const a = await connect(), b = await connect();
   const initial = await until(() => a.frames.find(f => f.private?.hand?.length), 'initial hand');
   await until(() => b.frames.find(f => f.private?.hand?.length), 'peer initial hand');

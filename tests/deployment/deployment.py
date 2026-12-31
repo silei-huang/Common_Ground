@@ -41,7 +41,7 @@ class Deployment(unittest.TestCase):
      r=cli('status')
      if r.returncode==0:
       status=json.loads(r.stdout)
-      if all(status['components'].values()):break
+      if len(status.get('components',{}))==6 and all(status['components'].values()):break
      if process.poll() is not None:self.fail(process.stderr.read().decode())
      time.sleep(.1)
     else:self.fail('start timeout')
@@ -63,7 +63,7 @@ class Deployment(unittest.TestCase):
      r=cli('status')
      if r.returncode==0:
       status=json.loads(r.stdout)
-      if all(status['components'].values()):break
+      if len(status.get('components',{}))==6 and all(status['components'].values()):break
      if local.poll() is not None:self.fail(local.stderr.read().decode())
      time.sleep(.1)
     else:self.fail('local start timeout')
@@ -77,7 +77,7 @@ class Deployment(unittest.TestCase):
     until=time.monotonic()+20
     while time.monotonic()<until:
      r=cli('status')
-     if r.returncode==0 and all(json.loads(r.stdout)['components'].values()):break
+     if r.returncode==0 and len(json.loads(r.stdout).get('components',{}))==6 and all(json.loads(r.stdout)['components'].values()):break
      if restarted.poll() is not None:self.fail(restarted.stderr.read().decode())
      time.sleep(.1)
     else:self.fail('local restart timeout')

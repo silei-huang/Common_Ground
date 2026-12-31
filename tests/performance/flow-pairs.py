@@ -3,7 +3,7 @@ import json,os,shutil,statistics,subprocess,tempfile
 from pathlib import Path
 Path('artifacts/network-performance').mkdir(parents=True, exist_ok=True)
 root=Path(__file__).resolve().parents[2];output=root/'artifacts/network-performance';results=[]
-with tempfile.TemporaryDirectory(prefix='cg-m517-flow-baseline-') as tmp:
+with tempfile.TemporaryDirectory(prefix='cg-performance-flow-baseline-') as tmp:
  d=Path(tmp)
  for name in ('management','gateway'):shutil.copytree(root/name,d/name,ignore=shutil.ignore_patterns('__pycache__'))
  for name in ('cg-server','cg-controller','cg-web'):shutil.copy2(root/name,d/name)

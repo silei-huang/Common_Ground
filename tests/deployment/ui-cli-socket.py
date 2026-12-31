@@ -2,6 +2,7 @@ import errno,json,os,signal,socket,subprocess,tempfile,time,unittest,sys,threadi
 from pathlib import Path
 ROOT=Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0,str(ROOT))
+sys.path.insert(0,str(ROOT/'management'))
 from management.joint import request,verified_stopped,probe_server_gateways
 
 def port():
@@ -32,12 +33,12 @@ class Lifecycle(unittest.TestCase):
     for _ in range(150):
      if p.poll() is not None:self.fail(p.stderr.read().decode())
      q=cmd('status')
-     if q.returncode==0 and all(json.loads(q.stdout)['components'].values()):return p
+     if q.returncode==0 and len(json.loads(q.stdout).get('components',{}))==6 and all(json.loads(q.stdout)['components'].values()):return p
      time.sleep(.1)
     p.terminate();self.fail('startup timeout')
    p=start()
    try:
-    self.assertNotEqual(cmd('start').returncode,0);self.assertTrue((root/'joint.sock').exists());report=json.loads(cmd('status').stdout);self.assertEqual(report['ports']['server_management_gateway'],ports[5]);self.assertTrue(report['components']['server_management_gateway'])
+    self.assertNotEqual(cmd('start').returncode,0);self.assertTrue((root/'joint.endpoint').is_file());report=json.loads(cmd('status').stdout);self.assertEqual(report['ports']['server_management_gateway'],ports[5]);self.assertTrue(report['components']['server_management_gateway'])
     p.send_signal(signal.SIGINT);output,error=p.communicate(timeout=15);self.assertEqual(p.returncode,0);self.assertNotIn(b'Traceback',error);self.assertIn('管理网关'.encode(),output);self.assertIn(str(ports[5]).encode(),output)
     p=start();self.assertEqual(cmd('stop').returncode,0);p.communicate(timeout=15);self.assertEqual(p.returncode,0);again=cmd('stop');self.assertEqual(again.returncode,0,again.stderr);self.assertIn('联合服务未运行，无需停止',again.stdout)
     p=start();self.assertEqual(cmd('stop').returncode,0);p.communicate(timeout=15)

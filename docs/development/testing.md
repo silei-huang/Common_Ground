@@ -4,17 +4,17 @@
 
 ## 基础工具和回归
 
-安装 Rust/Cargo、Python 3（含 venv/pip）、C 编译器、Node.js 和 npm。Python 依赖由 `controller/requirements.txt` 列出，客户端依赖由 `client/package-lock.json` 固定。测试代码使用 Node 的 `--experimental-strip-types` 执行 TypeScript；应使用支持该选项的 Node 版本。当前 CI 使用 Node 22、Python 3.11 和 Rust stable，在 macOS 与 Ubuntu 上运行。
+安装 Rust/Cargo、Python 3（含 venv/pip）、C 编译器、Node.js 和 npm。Python 依赖由 `controller/requirements.txt` 列出，客户端依赖由 `client/package-lock.json` 固定。测试代码使用 Node 的 `--experimental-strip-types` 执行 TypeScript；应使用支持该选项的 Node 版本。当前 CI 使用 Node 22、Python 3.11 和 Rust stable，在 macOS、Ubuntu 与 Windows 上运行。
 
 ```sh
 python3 -m venv controller/.venv
 controller/.venv/bin/pip install -r controller/requirements.txt
 npm --prefix client ci
 cargo build --locked --manifest-path server/Cargo.toml
-python3 tests/run-local-regression.py
+controller/.venv/bin/python tests/run.py
 ```
 
-统一回归运行 Rust 测试、客户端构建与脚本测试，并分别列出已知基线失败和意外失败；`rate-options` 在历史基线中有失败记录，应以本次输出为准，不能把已知失败计为通过。该入口不替代完整浏览器集成或人工验证。单项测试可按脚本实际需要选择 `node --experimental-strip-types tests/...`；网络测试通常需要预先构建服务端。
+统一入口为 `python tests/run.py`（使用已安装项目依赖的本机 Python）。无测试选择参数时默认选择 `source-full`，使用 4 个 worker；仅执行当前操作系统适用的测试，其他平台项目标记 SKIP。独占测试仍串行。`--jobs 1` 可改为串行，`--id TEST_ID` 或 `--group GROUP` 可选择专项，`--list`、`--inventory`、`--help` 仅查询。`source-full` 不包含独立发行部署验收及管理员权限专项测试；Windows 管理员权限专项可通过 `--group privileged` 显式执行；人工测试及缺失依赖不能视为通过。
 
 ## 可选浏览器检查
 
@@ -29,7 +29,7 @@ export CG_PLAYWRIGHT_MODULE="$TOOL_DIR/node_modules/playwright-core/index.mjs"
 node --experimental-strip-types tests/client/charging-pig-browser.mjs
 ```
 
-不设置 `CG_CHROME_PATH` 时脚本使用 Playwright 的 `chrome` channel，要求本机安装可被该 channel 发现的 Chrome；使用自定义 Chromium 时需显式提供其可执行文件。需要 Python 的浏览器集成默认使用 `controller/.venv/bin/python`，也可用 `CG_TEST_PYTHON` 指定已安装项目 Python 依赖的解释器。此默认路径使用 Unix 虚拟环境布局；Windows 原生路径和启动尚未在本项目验收。
+不设置 `CG_CHROME_PATH` 时脚本使用 Playwright 的 `chrome` channel，要求本机安装可被该 channel 发现的 Chrome；使用自定义 Chromium 时需显式提供其可执行文件。需要 Python 的浏览器集成默认使用 `controller/.venv/bin/python`，也可用 `CG_TEST_PYTHON` 指定已安装项目 Python 依赖的解释器。Windows 使用原生 Python 环境及对应的虚拟环境路径，也可通过 `CG_TEST_PYTHON` 显式指定解释器。
 
 网络、浏览器及服务测试会启动临时本地进程和监听端口，应检查各脚本的环境要求与清理逻辑，不对正在使用的真实服务或授权目录运行破坏性操作。
 
@@ -40,8 +40,8 @@ node --experimental-strip-types tests/client/charging-pig-browser.mjs
 ```sh
 python3 management/bump_version.py "$(cat VERSION)" --check
 controller/.venv/bin/python tests/managed/controller-unit.py
-python3 -m unittest discover -s tests/deployment -p 'g[23]_*.py' -v
-controller/.venv/bin/python -m unittest discover -s tests/deployment -p 'g4_*.py' -v
+controller/.venv/bin/python -m unittest discover -s tests/deployment -p 'management_lifecycle_*.py' -v
+controller/.venv/bin/python -m unittest discover -s tests/deployment -p 'authorization_*.py' -v
 controller/.venv/bin/python tests/authorization/cors.py
 ```
 

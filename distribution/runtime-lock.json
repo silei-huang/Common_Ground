@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "release": "20260623",
+  "python": "3.11.15",
+  "targets": {
+    "aarch64-apple-darwin": {
+      "filename": "cpython-3.11.15+20260623-aarch64-apple-darwin-pgo+lto-full.tar.zst",
+      "sha256": "485978092a58713b18de5cae4a2ae9668f6f73f7f1e3b37463be0b888d3fdf61"
+    },
+    "x86_64-pc-windows-msvc": {
+      "filename": "cpython-3.11.15+20260623-x86_64-pc-windows-msvc-pgo-full.tar.zst",
+      "sha256": "308aa08c0972d95a236b7ef3c4bb5d27da1ece83721cd93e432d3fbf225a12a8",
+      "local_gzip_sha256": "6378c073d441e6fda917218b7f39f541cc2360cdbd20a4cd063dacaec5bb0b74"
+    }
+  }
+}

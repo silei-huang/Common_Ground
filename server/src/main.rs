@@ -9,9 +9,18 @@ mod card_wire;
 pub mod cards;
 pub mod collision;
 pub mod geometry;
+#[cfg(unix)]
+mod lifecycle;
+#[cfg(windows)]
+#[path = "lifecycle_windows.rs"]
+mod lifecycle;
+mod local_ipc;
 mod managed;
 pub mod movement;
 pub mod network;
+mod platform_fs;
+#[cfg(windows)]
+mod platform_private;
 pub mod player;
 pub mod projectile;
 pub mod targeting;
@@ -102,15 +111,6 @@ fn snapshot_period(hz: f64) -> Option<u64> {
         (30., 2),
         (20., 3),
         (15., 4),
-        (12., 5),
-        (10., 6),
-        (7.5, 8),
-        (6., 10),
-        (5., 12),
-        (4., 15),
-        (3., 20),
-        (2., 30),
-        (1., 60),
     ]
     .into_iter()
     .find_map(|(rate, period)| (hz == rate).then_some(period))
@@ -733,7 +733,7 @@ impl ConnectionTarget {
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    if managed::admin(&args)? {
+    if managed::admin(&args).await? {
         return Ok(());
     }
     let hz = DEFAULT_TICK_HZ;

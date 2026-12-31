@@ -1,6 +1,6 @@
 """Room coordination; no battle state or real-time forwarding."""
 import asyncio
-import fcntl
+import portalocker
 import hashlib
 import hmac
 import json
@@ -9,9 +9,13 @@ import re
 import secrets
 import stat
 import struct
+import sys
 import time
+import weakref
 from dataclasses import dataclass, field
 from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from platform_support.secure_files import close_private_lock, ensure_private_directory, open_private_lock, read_private_file, replace_private_file, write_private_file
 from aiohttp import ClientSession, ClientTimeout, web
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey
@@ -20,11 +24,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey,
 SOFTWARE_VERSION = Path(__file__).with_name("VERSION").read_text().strip()
 
 def secret_file(path,max_size=4096):
-    info=os.lstat(path)
-    if not stat.S_ISREG(info.st_mode) or info.st_mode & 0o077: raise ValueError('private file permissions')
-    if info.st_size>max_size: raise ValueError('private file too large')
-    data=Path(path).read_bytes()
-    return data
+    return read_private_file(path,max_size)
 
 def secret_text(path):
     data=secret_file(path).decode('ascii').strip()
@@ -111,9 +111,11 @@ class Controller:
         self.admin_secret=secret_text(config['controller_admin_secret_file'])
         if hmac.compare_digest(self.gateway_secret,self.admin_secret):raise ValueError('controller secrets must differ')
         self.state_path=Path(config['controller_state_file'])
-        self.state_lock_fd=os.open(str(self.state_path)+'.lock',os.O_RDWR|os.O_CREAT|getattr(os,'O_NOFOLLOW',0),0o600)
-        if os.fstat(self.state_lock_fd).st_mode&0o077:raise ValueError('unsafe controller lock permissions')
-        fcntl.flock(self.state_lock_fd,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        self.state_lock_fd,guard=open_private_lock(str(self.state_path)+'.lock')
+        try:portalocker.lock(self.state_lock_fd,portalocker.LOCK_EX|portalocker.LOCK_NB)
+        except BaseException:
+            close_private_lock(self.state_lock_fd,guard);raise
+        self._close_state_lock=weakref.finalize(self,close_private_lock,self.state_lock_fd,guard)
         self.state=json.loads(secret_file(self.state_path,16*1024*1024))
         if set(self.state)!={'schema','disabled'} or self.state['schema']!=1 or not isinstance(self.state['disabled'],dict):raise ValueError('invalid controller state')
         self.state_failed=False
@@ -187,9 +189,7 @@ class Controller:
 
     def record_online_receipt(self,pending):
         receipt={k:pending[k] for k in ('schema','request_id','server_id','pair_id','a_public','message')}
-        self.online_receipts.mkdir(mode=0o700,exist_ok=True)
-        info=os.lstat(self.online_receipts)
-        if not stat.S_ISDIR(info.st_mode) or info.st_mode&0o077:raise ValueError('unsafe receipt directory')
+        ensure_private_directory(self.online_receipts)
         path=self.online_receipts/(pending['request_id']+'.json')
         if path.exists():
             if json.loads(secret_file(path,65536))!=receipt:raise ValueError('receipt conflict')
@@ -197,20 +197,16 @@ class Controller:
 
     def write_online_file(self,path,value):
         raw=json.dumps(value,separators=(',',':')).encode()
-        descriptor=os.open(path,os.O_WRONLY|os.O_CREAT|os.O_EXCL|getattr(os,'O_NOFOLLOW',0),0o600)
-        with os.fdopen(descriptor,'wb') as output:output.write(raw);output.flush();os.fsync(output.fileno())
-        descriptor=os.open(path.parent,os.O_RDONLY)
-        try:os.fsync(descriptor)
-        finally:os.close(descriptor)
+        write_private_file(path,raw)
 
     def replace_online_file(self,path,value):
         temporary=self.online_dir/('.pending-'+secrets.token_hex(16)+'.tmp')
+        created=False
         try:
-            self.write_online_file(temporary,value);os.replace(temporary,path)
-            fd=os.open(self.online_dir,os.O_RDONLY)
-            try:os.fsync(fd)
-            finally:os.close(fd)
-        finally:temporary.unlink(missing_ok=True)
+            self.write_online_file(temporary,value);created=True
+            replace_private_file(temporary,path);created=False
+        finally:
+            if created:temporary.unlink(missing_ok=True)
 
     def prune_unsubmitted_online(self,now):
         # Only Controller-created, never-submitted drafts are eligible. Older
@@ -251,9 +247,7 @@ class Controller:
             Ed25519PublicKey.from_public_bytes(a)
             if self.package_directory is None:raise ValueError('online storage unavailable')
             async with self.online_lock:
-                self.online_dir.mkdir(mode=0o700,exist_ok=True)
-                info=os.lstat(self.online_dir)
-                if not stat.S_ISDIR(info.st_mode) or info.st_mode&0o077:raise ValueError('unsafe pending directory')
+                ensure_private_directory(self.online_dir)
                 path=self.online_dir/(ident+'.json')
                 if path.exists():
                     pending=self.online_pending(ident)
@@ -402,16 +396,14 @@ class Controller:
 
     def save_state(self):
         temp=self.state_path.parent/('.cg-controller-'+secrets.token_hex(12)+'.tmp')
+        created=False
         try:
-            fd=os.open(temp,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)
-            with os.fdopen(fd,'wb') as out:out.write(json.dumps(self.state,separators=(',',':')).encode());out.flush();os.fsync(out.fileno())
-            os.replace(temp,self.state_path)
-            fd=os.open(self.state_path.parent,os.O_RDONLY)
-            try:os.fsync(fd)
-            finally:os.close(fd)
+            write_private_file(temp,json.dumps(self.state,separators=(',',':')).encode())
+            created=True;replace_private_file(temp,self.state_path);created=False
         except Exception:
             self.state_failed=True
-            try:temp.unlink(missing_ok=True)
+            try:
+                if created:temp.unlink(missing_ok=True)
             finally:raise
 
     def make_b_revocation(self,pair):
@@ -880,7 +872,7 @@ def make_app(config):
         for task in tasks:
             try:await task
             except asyncio.CancelledError:pass
-        os.close(controller.state_lock_fd)
+        controller._close_state_lock()
     app.cleanup_ctx.append(lifecycle)
     return app
 

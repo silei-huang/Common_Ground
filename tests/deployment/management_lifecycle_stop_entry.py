@@ -11,9 +11,10 @@ class EntryStop(unittest.TestCase):
             env={**os.environ,'HOME':home}; children=[]
             try:
                 for kind in ('server','controller'):
-                    code='import sys;from pathlib import Path;from domain_process import serve;serve(sys.argv[1],Path(sys.argv[2]),[sys.executable,"-c","import time;time.sleep(60)"])'
+                    child='import os,threading;from management.process_control import watch_stop;e=threading.Event();watch_stop(e.set,os.environ);e.wait(60)'
+                    code='import sys;from pathlib import Path;from domain_process import serve;serve(sys.argv[1],Path(sys.argv[2]),[sys.executable,"-c",sys.argv[3]])'
                     d=Path(home)/'.common-ground'/kind
-                    proc=subprocess.Popen([sys.executable,'-c',code,kind,str(d)],cwd=ROOT/'management',env=env);children.append(proc)
+                    proc=subprocess.Popen([sys.executable,'-c',code,kind,str(d),child],cwd=ROOT/'management',env=env);children.append(proc)
                     for _ in range(100):
                         if endpoint(kind,d)[0].exists():break
                         time.sleep(.05)

@@ -33,4 +33,4 @@ v = b y / q
 - `server/src/geometry.rs`：基础几何、施法裁剪、条带进入及连续接触。
 - `server/src/targeting.rs`、`server/src/battle.rs`：候选资格与战斗视图。
 - `client/src/viewpoint.ts`、`client/src/projection.ts`：镜像、投影与逆投影。
-- `tests/client/summon-placement.mjs` 和相关 战斗 测试验证代表性的预览／权威位置一致性；此处不声称迁移后测试已经执行。
+- `tests/client/summon-placement.mjs` 和相关 战斗 测试验证代表性的预览／权威位置一致性；此处仅说明验证范围，不代表全部场景已通过验收。

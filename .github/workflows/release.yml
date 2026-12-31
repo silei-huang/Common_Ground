@@ -1,0 +1,92 @@
+name: Authorized tag release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: read
+jobs:
+  acceptance:
+    if: github.actor == github.repository_owner
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15, windows-2022]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 180
+    env:
+      CG_BUNDLED_CHROMIUM: '1'
+      CG_AUTH_BROWSER: '1'
+    steps:
+      - name: Initialize runner paths
+        shell: bash
+        run: |
+          echo "CG_PLAYWRIGHT_MODULE=${{ runner.temp }}/cg-browser/node_modules/playwright-core/index.mjs" >> "$GITHUB_ENV"
+          echo "PLAYWRIGHT_BROWSERS_PATH=${{ runner.temp }}/cg-chromium" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: Verify version and main ancestry
+        shell: bash
+        run: |
+          test "$GITHUB_REF_NAME" = "v$(cat VERSION)"
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - if: runner.os == 'Windows'
+        shell: pwsh
+        run: '"$env:ProgramFiles\Git\usr\bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append'
+      - run: rustup toolchain install stable --profile minimal
+      - run: python -m pip install -r controller/requirements.txt zstandard==0.23.0
+      - run: npm ci --prefix client
+      - run: npm install --prefix "${{ runner.temp }}/cg-browser" playwright-core --no-audit --no-fund
+      - if: runner.os == 'Linux'
+        run: node "${{ runner.temp }}/cg-browser/node_modules/playwright-core/cli.js" install --with-deps chromium
+      - if: runner.os != 'Linux'
+        run: node "${{ runner.temp }}/cg-browser/node_modules/playwright-core/cli.js" install chromium
+      - name: Build and test release candidate
+        run: >-
+          python distribution/accept.py --output artifacts/release
+          --linux-filename cpython-3.11.15+20260623-x86_64-unknown-linux-gnu-pgo+lto-full.tar.zst
+          --linux-sha256 ca7dadd778176c1aac3d37f3444adcb7bb2aa5c2e8e282f856727811b0207cdf --full
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: release-candidate-${{ matrix.os }}
+          path: artifacts/release/
+          if-no-files-found: error
+  publish:
+    if: github.actor == github.repository_owner
+    needs: acceptance
+    runs-on: ubuntu-24.04
+    environment: production-release
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: release-candidate-*
+          path: release-assets
+      - name: Publish owner-authorized tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          mkdir upload
+          for d in release-assets/release-candidate-*; do
+            platform="${d##*/release-candidate-}"
+            (cd "$d" && tr -d '\r' < SHA256SUMS | sha256sum -c -)
+            for f in "$d"/common-ground.zip "$d"/common-ground.tar.gz; do
+              if [ -f "$f" ]; then cp "$f" "upload/$platform-${f##*/}"; fi
+            done
+          done
+          test -s upload/windows-2022-common-ground.zip
+          test -s upload/macos-15-common-ground.tar.gz
+          test -s upload/ubuntu-24.04-common-ground.tar.gz
+          test "$(find upload -maxdepth 1 -type f | wc -l | tr -d ' ')" = 3
+          (cd upload && sha256sum * > SHA256SUMS)
+          gh release create "$RELEASE_TAG" upload/* --verify-tag --generate-notes

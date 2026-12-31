@@ -27,4 +27,4 @@
 - `server/src/battle/scheduler.rs`：批量操作提交、伤害／治疗事件与反馈。
 - `server/src/battle.rs`：`Unit`、普通伤害、治疗、护盾倍率及突然死亡生命扣减。
 - `server/src/attributes.rs`：修正登记、聚合、自身护盾与吸收。
-- `server/src/battle/tests/`、`server/src/attributes/tests/`：具体结算及修正回归。此处是验证入口，不代表本次迁移已经运行全部相关测试。
+- `server/src/battle/tests/`、`server/src/attributes/tests/`：具体结算及修正回归。此处是验证入口，不代表全部相关场景已通过验收。

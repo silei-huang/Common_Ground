@@ -51,8 +51,9 @@ class BindTest(unittest.TestCase):
    for kind in ('server','controller'):self.assertEqual(json.loads((root/kind/'start.json').read_text())['gateway_host'],'127.0.0.1')
  def test_independent_runtime_override_preserves_config(self):
   with tempfile.TemporaryDirectory() as tmp:
-   root=Path(tmp)/'server';env={**os.environ,'HOME':tmp};sp,gp=port(),port()
-   subprocess.run([str(ROOT/'cg-server'),'setup','--data-dir',str(root),'--yes','--server-port',str(sp),'--gateway-port',str(gp)],cwd=ROOT,env=env,capture_output=True,check=True)
+   root=Path(tmp)/'server';env={**os.environ,'HOME':tmp};sp,gp,mp=port(),port(),port()
+   while len({sp,gp,mp})!=3:sp,gp,mp=port(),port(),port()
+   subprocess.run([str(ROOT/'cg-server'),'setup','--data-dir',str(root),'--yes','--server-port',str(sp),'--gateway-port',str(gp),'--management-gateway-port',str(mp)],cwd=ROOT,env=env,capture_output=True,check=True)
    original=(root/'start.json').read_bytes();proc=subprocess.Popen([str(ROOT/'cg-server'),'start','--data-dir',str(root),'--gateway-host','::1'],cwd=ROOT,env=env,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)
    try:
     deadline=time.monotonic()+15
@@ -64,7 +65,7 @@ class BindTest(unittest.TestCase):
     else:self.fail('independent gateway did not bind ::1')
     while time.monotonic()<deadline:
      try:
-      with socket.create_connection(('127.0.0.1',gp+2),timeout=.2):break
+      with socket.create_connection(('127.0.0.1',mp),timeout=.2):break
      except OSError:time.sleep(.05)
     else:self.fail('independent management listener did not start')
     self.assertEqual((root/'start.json').read_bytes(),original)
@@ -92,7 +93,7 @@ class BindTest(unittest.TestCase):
      check=subprocess.run([*base,'status'],cwd=ROOT,env=env,capture_output=True,text=True)
      if check.returncode==0:
       status=json.loads(check.stdout)
-      if all(status['components'].values()):break
+      if len(status.get('components',{}))==6 and all(status['components'].values()):break
      if proc.poll() is not None:self.fail(proc.stdout.read())
      time.sleep(.1)
     else:self.fail(str(status))
@@ -145,7 +146,7 @@ class BindTest(unittest.TestCase):
     deadline=time.monotonic()+20
     while time.monotonic()<deadline:
      check=subprocess.run([*base,'status'],cwd=ROOT,env=env,capture_output=True,text=True)
-     if check.returncode==0 and all(json.loads(check.stdout)['components'].values()):break
+     if check.returncode==0 and len(json.loads(check.stdout).get('components',{}))==6 and all(json.loads(check.stdout)['components'].values()):break
      if proc.poll() is not None:self.fail(proc.stdout.read())
      time.sleep(.1)
     else:self.fail('restart did not become healthy')

@@ -2,9 +2,12 @@
 """Human-oriented per-domain configuration; never reads the other domain's private keys."""
 import argparse, asyncio, ipaddress, json, os, secrets, shutil, socket, stat, subprocess, sys, tempfile
 from pathlib import Path
+from runtime_paths import server_executable
 from urllib.parse import urlsplit
 
 ROOT=Path(__file__).resolve().parent.parent
+sys.path.insert(0,str(ROOT))
+from platform_support.secure_files import create_private_file, ensure_private_directory, ensure_private_tree, make_private_directory, read_private_file
 
 def validate_url(value,management=False):
     url=urlsplit(value)
@@ -14,16 +17,15 @@ def validate_url(value,management=False):
         raise ValueError('非本机管理连接必须使用经过验证的 wss://')
 
 def write(path, value):
-    fd=os.open(path,os.O_WRONLY|os.O_CREAT|os.O_EXCL|getattr(os,'O_NOFOLLOW',0),0o600)
-    with os.fdopen(fd,'w') as f:
-        f.write(value if isinstance(value,str) else json.dumps(value,ensure_ascii=False,indent=2))
-        f.flush();os.fsync(f.fileno())
+    data=value if isinstance(value,str) else json.dumps(value,ensure_ascii=False,indent=2)
+    create_private_file(path,data.encode('utf-8'))
 
 def read_private(path):
-    st=os.lstat(path)
-    if not stat.S_ISREG(st.st_mode) or st.st_mode&0o077:raise ValueError('文件权限不安全，请使用仅所有者可读取的普通文件')
-    if st.st_size>16*1024*1024:raise ValueError('配置文件过大')
-    with open(path,'r') as f:return json.load(f)
+    try:data=read_private_file(path,16*1024*1024)
+    except ValueError as error:
+        if str(error)=='private file too large':raise ValueError('配置文件过大') from error
+        raise ValueError('文件权限不安全，请使用仅所有者可读取的普通文件') from error
+    return json.loads(data)
 
 def legacy_summary():
     base=Path.home()/'.common-ground-dev'
@@ -49,8 +51,7 @@ def diagnose(kind,dest,data,network=False):
     issues=[];directory=dest/'packages';packages=[];package_items={};seen_keys=set()
     def check_secret(path):
         try:
-            st=os.lstat(path)
-            if not stat.S_ISREG(st.st_mode) or st.st_mode&0o077 or st.st_size<32:raise ValueError()
+            if len(read_private_file(path,4096))<32:raise ValueError()
         except (OSError,ValueError):issues.append('运行密钥缺失或权限不安全；请恢复本域受保护文件')
     if not directory.is_dir():issues.append('授权目录缺失；请检查配置并恢复目录')
     else:
@@ -58,8 +59,9 @@ def diagnose(kind,dest,data,network=False):
             try:
                 st=os.lstat(path)
                 if not stat.S_ISREG(st.st_mode) or st.st_size>65536 or len(packages)>=4096:raise ValueError('not a regular file, too large or too many packages')
-                if kind=='controller' and st.st_mode&0o077:raise ValueError('unsafe permissions')
-                with open(path) as f:item=json.load(f)
+                if kind=='controller':item=json.loads(read_private_file(path,65536))
+                else:
+                    with open(path) as f:item=json.load(f)
                 if not isinstance(item,dict) or not isinstance(item.get('pair_id'),str):raise ValueError('invalid package')
                 if item['pair_id'] in packages:raise ValueError('duplicate package')
                 if kind=='controller':
@@ -78,7 +80,7 @@ def diagnose(kind,dest,data,network=False):
         for field in ('management_secret','battle_secret','gateway_access_secret'):
             if field in data:check_secret(data[field])
             else:issues.append('服务器 配置缺失运行密钥路径')
-        if not (ROOT/'server/target/debug/common-ground-server').is_file():issues.append('服务器 程序缺失；请运行 cargo build --manifest-path server/Cargo.toml')
+        if not (server_executable(ROOT)).is_file():issues.append('服务器 程序缺失；请运行 cargo build --manifest-path server/Cargo.toml')
         try:
             ledger=read_private(dest/'ledger.json');records={x['pair_id']:x for x in ledger['registrations']}
             if len(records)!=len(ledger['registrations']):raise ValueError('duplicate ledger entries')
@@ -122,7 +124,7 @@ def diagnose(kind,dest,data,network=False):
                     try:
                         url=effective_url(key,server['management_url'],route_env)
                         validate_url(url,management=True)
-                        secret=Path(server['management_access_file']).read_text().strip()
+                        secret=read_private_file(server['management_access_file'],4096).decode('ascii').strip()
                         async with ClientSession(timeout=ClientTimeout(total=2)) as session:
                             async with session.ws_connect(url,headers={'Authorization':'Bearer '+secret}) as ws:
                                 await ws.send_json({'type':'server_info'});response=await asyncio.wait_for(ws.receive_json(),timeout=2)
@@ -151,6 +153,11 @@ def diagnose(kind,dest,data,network=False):
     return {'schema':1,'domain':kind,'configuration':'ready','package_count':len(packages),'ports':list(ports),'listening':listening,'server_connectivity':connectivity,'connection_details':connection_details,'legacy':legacy,'issues':issues}
 
 def setup(kind, dest, args):
+    from platform_support.lifecycle import component_roots,lifecycle_gates
+    with lifecycle_gates(component_roots(dest)):
+        return _setup(kind,dest,args)
+
+def _setup(kind, dest, args):
     if kind=='server':
         host=args.gateway_host or '127.0.0.1'
         try:local=host.lower()=='localhost' or ipaddress.ip_address(host).is_loopback
@@ -167,14 +174,14 @@ def setup(kind, dest, args):
         local_host='[::1]' if management_host=='::1' else '127.0.0.1'
         if not args.management_url:args.management_url=f'ws://{local_host}:{management_port}/management'
     if dest.exists():raise ValueError('配置目录已存在；为保护现有身份和账本，不会覆盖。请运行 inspect。')
-    if not dest.parent.exists():dest.parent.mkdir(mode=0o700,parents=True)
-    stage=Path(tempfile.mkdtemp(prefix='.cg-setup-',dir=dest.parent));os.chmod(stage,0o700)
+    ensure_private_tree(dest.parent)
+    stage=make_private_directory(dest.parent,'.cg-setup-')
     def p(name):return str(dest/name)
     try:
-        (stage/'packages').mkdir(mode=0o700)
+        ensure_private_directory(stage/'packages')
         if kind=='server':
             validate_url(args.battle_url);validate_url(args.management_url,management=True)
-            binary=ROOT/'server/target/debug/common-ground-server'
+            binary=server_executable(ROOT)
             if not binary.is_file():raise ValueError('缺少服务端程序，请先运行 cargo build --manifest-path server/Cargo.toml')
             server_id='server-'+secrets.token_hex(16)
             for name in ('management.secret','battle.secret','gateway-access.secret'):write(stage/name,secrets.token_hex(32))
@@ -293,5 +300,8 @@ def main():
         for issue in report['issues']:print('需处理：',issue)
         if args.action=='inspect':print('检查为只读操作；监听状态不代表身份或服务健康已验证。')
     except (OSError,ValueError,KeyError,EOFError,subprocess.CalledProcessError,json.JSONDecodeError) as e:
+        if os.environ.get('CG_DEPLOYMENT_DIAGNOSTICS')=='1':
+            import traceback
+            traceback.print_exc()
         print('操作未完成：',str(e),file=sys.stderr);raise SystemExit(1)
 if __name__=='__main__':main()

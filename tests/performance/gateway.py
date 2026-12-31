@@ -7,10 +7,10 @@ sys.path.insert(0,str(ROOT/'gateway'))
 import controller_gateway
 if os.environ.get('CG_M517_BASELINE')=='1':
  code=subprocess.check_output(['git','show','741fc8365e4364d18aecfe9a800fc7efe55a75da:gateway/controller_gateway.py'],cwd=ROOT)
- controller_gateway=types.ModuleType('m517_baseline_gateway');exec(compile(code,'m517-baseline-gateway','exec'),controller_gateway.__dict__)
+ controller_gateway=types.ModuleType('performance_baseline_gateway');exec(compile(code,'performance-baseline-gateway','exec'),controller_gateway.__dict__)
 
 async def main():
- with tempfile.TemporaryDirectory(prefix='cg-m517-') as tmp:
+ with tempfile.TemporaryDirectory(prefix='cg-performance-') as tmp:
   secret=Path(tmp)/'gateway.secret';secret.write_text('a'*64);secret.chmod(0o600)
   peers=set();count=0;received=0;responses=0
   async def status(request):

@@ -1,3 +1,4 @@
+import {raceWithTimeout} from '../support/race-timeout.mjs';
 import {flatBattleFixture} from '../support/battle-config.mjs';
 import {CardDictionary} from '../../client/src/card-dictionary.ts';
 import assert from 'node:assert/strict';
@@ -5,11 +6,11 @@ import {spawn} from 'node:child_process';
 import {mkdtemp,readFile,writeFile,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';import {join} from 'node:path';import net from 'node:net';import {setTimeout as delay} from 'node:timers/promises';
 const dir=await mkdtemp(join(tmpdir(),'cg-card-effect-wire-'));const cfg=flatBattleFixture(JSON.parse(await readFile('server/config/battle.json','utf8')));cfg.test_deck=['disarming','spell_copy'];cfg.mana_initial=10;const path=join(dir,'battle.json');await writeFile(path,JSON.stringify(cfg));
-const port=await new Promise(r=>{const s=net.createServer().listen(0,'127.0.0.1',()=>{let p=s.address().port;s.close(()=>r(p));});});const server=spawn('server/target/debug/common-ground-server',[],{env:{...process.env,CG_SERVER_PORT:String(port),CG_BATTLE_CONFIG:path},stdio:['ignore','pipe','pipe']});const sockets=[];
+const port = process.env.CG_TEST_LEASED_PORT ? Number(process.env.CG_TEST_LEASED_PORT) : await new Promise(r=>{const s=net.createServer().listen(0,'127.0.0.1',()=>{let p=s.address().port;s.close(()=>r(p));});});const server=spawn('server/target/debug/common-ground-server',[],{env:{...process.env,CG_SERVER_PORT:String(port),CG_BATTLE_CONFIG:path},stdio:['ignore','pipe','pipe']});const sockets=[];
 async function until(fn,label){for(let i=0;i<400;i++){const v=fn();if(v)return v;await delay(20);}throw Error(`timeout: ${label}`)}
 async function connect(){const ws=new WebSocket(`ws://127.0.0.1:${port}`),messages=[],raws=[],cards=new CardDictionary();sockets.push(ws);ws.onmessage=e=>{let m=JSON.parse(e.data);if(m.type==='snapshot'){raws.push(structuredClone(m));m=cards.restore(m);}messages.push(m);if(m.type==='snapshot')ws.send(JSON.stringify({type:'ack',seq:m.seq,token:m.ack_token}));};await new Promise((r,j)=>{ws.onopen=r;ws.onerror=j});ws.send(JSON.stringify({type:'card_format',format:'ids-v1',effect_dictionary:true}));return {ws,messages,raws};}
 try{
- await Promise.race([new Promise((r,j)=>{server.stdout.once('data',r);server.once('exit',c=>j(Error(`server exit ${c}`)));}),delay(5000).then(()=>{throw Error('startup')})]);
+ await raceWithTimeout(new Promise((r,j)=>{server.stdout.once('data',r);server.once('exit',c=>j(Error(`server exit ${c}`)));}), 5000, ()=>{throw Error('startup')});
  const a=await connect(),b=await connect(),snap=(c,p)=>c.messages.find(m=>m.type==='snapshot'&&p(m));
  const initial=await until(()=>snap(a,m=>m.private),'initial'),welcome=await until(()=>b.messages.find(m=>m.type==='welcome'),'welcome'),bid=welcome.player_id;
  const disarm=initial.private.hand.find(c=>c.kind==='disarming'),flash=initial.private.hand.find(c=>c.kind==='spell_copy');assert(disarm&&flash&&!flash.available);

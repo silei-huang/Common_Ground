@@ -2,9 +2,11 @@
 use super::{CodeGrant, Registration, State};
 use fs2::FileExt;
 use serde::{Deserialize, Serialize};
+#[cfg(not(windows))]
+use std::fs::OpenOptions;
 use std::{
-    fs::{File, OpenOptions},
-    io::Write,
+    fs::File,
+    io::{Read, Write},
     path::{Path, PathBuf},
 };
 #[derive(Serialize, Deserialize)]
@@ -39,19 +41,42 @@ struct Ledger {
 pub(super) struct Store {
     path: PathBuf,
     _lock: File,
+    #[cfg(unix)]
+    _lifecycle: Vec<File>,
+    #[cfg(windows)]
+    _lifecycle: Vec<crate::platform_private::LifecycleGate>,
     server_id: String,
+    #[cfg(windows)]
+    parent: crate::platform_private::ParentGuard,
 }
 impl Store {
     pub(super) fn acquire(path: &Path, server_id: &str) -> Result<Self, &'static str> {
+        #[cfg(any(unix, windows))]
+        let lifecycle =
+            crate::lifecycle::shared_for_ledger(path).map_err(|_| "ledger_lock_failed")?;
         let mut lockpath = path.as_os_str().to_os_string();
         lockpath.push(".lock");
+        #[cfg(windows)]
+        let parent =
+            crate::platform_private::ParentGuard::open(path).map_err(|_| "ledger_lock_failed")?;
+        #[cfg(windows)]
+        let lock = match parent.create_new(Path::new(&lockpath), true) {
+            Ok(file) => file,
+            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => parent
+                .open_existing(Path::new(&lockpath), true)
+                .map_err(|_| "ledger_lock_failed")?,
+            Err(_) => return Err("ledger_lock_failed"),
+        };
+        #[cfg(not(windows))]
         let mut options = OpenOptions::new();
+        #[cfg(not(windows))]
         options.read(true).write(true).create(true);
         #[cfg(unix)]
         {
             use std::os::unix::fs::OpenOptionsExt;
             options.mode(0o600);
         }
+        #[cfg(not(windows))]
         let lock = options
             .open(PathBuf::from(lockpath))
             .map_err(|_| "ledger_lock_failed")?;
@@ -59,11 +84,17 @@ impl Store {
         Ok(Self {
             path: path.into(),
             _lock: lock,
+            #[cfg(any(unix, windows))]
+            _lifecycle: lifecycle,
             server_id: server_id.into(),
+            #[cfg(windows)]
+            parent,
         })
     }
     pub(super) fn load(&self) -> Result<State, &'static str> {
+        #[cfg(not(windows))]
         let metadata = std::fs::symlink_metadata(&self.path).map_err(|_| "ledger_read_failed")?;
+        #[cfg(not(windows))]
         if !metadata.file_type().is_file() {
             return Err("ledger_invalid_file");
         }
@@ -74,7 +105,18 @@ impl Store {
                 return Err("ledger_unsafe_permissions");
             }
         }
-        let raw = std::fs::read(&self.path).map_err(|_| "ledger_read_failed")?;
+        #[cfg(windows)]
+        let mut file = self
+            .parent
+            .open_existing(&self.path, false)
+            .map_err(|_| "ledger_read_failed")?;
+        #[cfg(not(windows))]
+        let mut file = File::open(&self.path).map_err(|_| "ledger_read_failed")?;
+        let mut raw = Vec::new();
+        (&mut file)
+            .take(16 * 1024 * 1024 + 1)
+            .read_to_end(&mut raw)
+            .map_err(|_| "ledger_read_failed")?;
         if raw.len() > 16 * 1024 * 1024 {
             return Err("ledger_too_large");
         }
@@ -208,23 +250,39 @@ impl Store {
             .unwrap_or(Path::new("."));
         let name = format!(".cg-auth-{:016x}.tmp", rand::random::<u64>());
         let temp = parent.join(name);
+        let mut created = false;
         let result = (|| {
+            #[cfg(windows)]
+            let mut f = self.parent.create_new(&temp, false)?;
+            #[cfg(not(windows))]
             let mut options = OpenOptions::new();
+            #[cfg(not(windows))]
             options.write(true).create_new(true);
             #[cfg(unix)]
             {
                 use std::os::unix::fs::OpenOptionsExt;
                 options.mode(0o600);
             }
+            #[cfg(not(windows))]
             let mut f = options.open(&temp)?;
+            created = true;
             f.write_all(&bytes)?;
             f.sync_all()?;
-            std::fs::rename(&temp, &self.path)?;
-            File::open(parent)?.sync_all()?;
+            drop(f);
+            #[cfg(windows)]
+            match self.parent.open_existing(&self.path, false) {
+                Ok(file) => drop(file),
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+                Err(error) => return Err(error),
+            }
+            crate::platform_fs::replace_synced(&temp, &self.path)?;
+            created = false;
             Ok::<(), std::io::Error>(())
         })();
         if result.is_err() {
-            let _ = std::fs::remove_file(temp);
+            if created {
+                let _ = std::fs::remove_file(temp);
+            }
             return Err("ledger_write_failed");
         }
         Ok(())

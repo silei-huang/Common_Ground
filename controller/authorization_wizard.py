@@ -1,6 +1,10 @@
 """Offline, file-based authorization setup. Never transfers private keys between roles."""
-import argparse, base64, json, os, re, secrets, stat, subprocess
+import argparse, base64, json, os, re, secrets, subprocess, sys
 from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "management"))
+from runtime_paths import server_executable
+from platform_support.secure_files import create_private_file, read_private_file
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey
 from sign_registration import field
@@ -13,9 +17,10 @@ def read(path,max_size=65536):
     return json.loads(data)
 
 def read_private(path,max_size=65536):
-    info=os.lstat(path)
-    if not stat.S_ISREG(info.st_mode) or info.st_mode&0o077:raise ValueError('unsafe private file permissions')
-    return read(path,max_size)
+    return json.loads(read_private_file(path,max_size))
+
+def write_private(path,data):
+    create_private_file(path,json.dumps(data,separators=(',',':')).encode('utf-8'))
 
 def write(path,data):
     fd=os.open(path,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)
@@ -29,7 +34,7 @@ def main():
     x=sub.add_parser('a-request');x.add_argument('info');x.add_argument('private_draft');x.add_argument('public_request')
     x=sub.add_parser('b-approve');x.add_argument('request');x.add_argument('private_package');x.add_argument('public_response')
     x=sub.add_parser('a-sign');x.add_argument('private_draft');x.add_argument('public_response');x.add_argument('launcher_package');x.add_argument('registration')
-    x=sub.add_parser('server-install');x.add_argument('server_id');x.add_argument('ledger');x.add_argument('registration');x.add_argument('package_directory');x.add_argument('--server-binary',default='server/target/debug/common-ground-server')
+    x=sub.add_parser('server-install');x.add_argument('server_id');x.add_argument('ledger');x.add_argument('registration');x.add_argument('package_directory');x.add_argument('--server-binary',default=str(server_executable()))
     x=sub.add_parser('inspect');x.add_argument('public_file')
     x=sub.add_parser('server-list');x.add_argument('ledger')
     x=sub.add_parser('controller-list');x.add_argument('package_directory');x.add_argument('state_file')
@@ -43,7 +48,7 @@ def main():
         if set(info)!={'schema','server_id','server_url'} or info['schema']!=1:raise ValueError('invalid server information')
         field(info['server_id']);key=Ed25519PrivateKey.generate();raw=key.private_bytes(serialization.Encoding.DER,serialization.PrivateFormat.PKCS8,serialization.NoEncryption())
         draft={**info,'a_public':public(key),'private_pkcs8':base64.b64encode(raw).decode()}
-        write(args.private_draft,draft);write(args.public_request,{k:v for k,v in draft.items() if k!='private_pkcs8'})
+        write_private(args.private_draft,draft);write(args.public_request,{k:v for k,v in draft.items() if k!='private_pkcs8'})
     elif args.command=='b-approve':
         request=read(args.request)
         if set(request)!={'schema','server_id','server_url','a_public'} or request['schema']!=1:raise ValueError('invalid A request')
@@ -51,7 +56,7 @@ def main():
         record={'schema':1,'server_id':request['server_id'],'server_url':request['server_url'],'pair_id':pair,'a_public':request['a_public'],'b_public':public(key)}
         response={**record,'b_signature':key.sign(message(record)).hex()}
         private=key.private_bytes(serialization.Encoding.Raw,serialization.PrivateFormat.Raw,serialization.NoEncryption())
-        write(args.private_package,{'schema':1,'pair_id':pair,'server_id':record['server_id'],'a_public':record['a_public'],'b_private_hex':private.hex()});write(args.public_response,response)
+        write_private(args.private_package,{'schema':1,'pair_id':pair,'server_id':record['server_id'],'a_public':record['a_public'],'b_private_hex':private.hex()});write(args.public_response,response)
         print('Inspect and send only the public response to A:',record['server_id'],pair,record['a_public'],record['b_public'])
     elif args.command=='a-sign':
         draft=read_private(args.private_draft);response=read(args.public_response)
@@ -62,7 +67,7 @@ def main():
         sig=key.sign(message(response)).hex()
         record={'server_id':response['server_id'],'pair_id':response['pair_id'],'version':1,'a_public':list(bytes.fromhex(response['a_public'])),'b_public':list(bytes.fromhex(response['b_public'])),'a_signature':list(bytes.fromhex(sig)),'b_signature':list(bytes.fromhex(response['b_signature']))}
         package={**draft,'pair_id':response['pair_id'],'b_public':response['b_public']}
-        write(args.launcher_package,package);write(args.registration,record)
+        write_private(args.launcher_package,package);write(args.registration,record)
         print('Inspect Server and pair, then send only the registration to Server:',response['server_id'],response['pair_id'])
     elif args.command=='server-install':
         record=read(args.registration)

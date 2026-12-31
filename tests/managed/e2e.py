@@ -34,12 +34,14 @@ class Flow(unittest.IsolatedAsyncioTestCase):
    updated=cli('configure','--controller-url',controller,'--battle-url',battle);self.assertEqual(updated.returncode,0,updated.stderr)
    self.assertEqual((root/'server/ledger.json').read_bytes(),old_ledger)
    proc=subprocess.Popen([str(ROOT/'cg'),'start','--data-dir',str(root)],cwd=ROOT,env=env,stdout=subprocess.DEVNULL,stderr=subprocess.PIPE)
+   sys.path.insert(0,str(ROOT/'management'))
+   from admin_endpoint import admin_request
    async def admin(body):
-    reader,writer=await asyncio.open_unix_connection(str(root/'server/admin.sock'));writer.write(json.dumps(body).encode());await writer.drain();writer.write_eof();result=json.loads(await reader.read());writer.close();await writer.wait_closed();return result
+    return await asyncio.to_thread(admin_request,root/'server/admin.sock',body)
    try:
     for _ in range(150):
      status=cli('status')
-     if status.returncode==0 and all(json.loads(status.stdout)['components'].values()):break
+     if status.returncode==0 and len(json.loads(status.stdout).get('components',{}))==6 and all(json.loads(status.stdout)['components'].values()):break
      if proc.poll() is not None:self.fail(proc.stderr.read().decode())
      await asyncio.sleep(.1)
     else:self.fail('joint startup timeout')
@@ -55,7 +57,7 @@ class Flow(unittest.IsolatedAsyncioTestCase):
      loadout={'cards':[{'kind':k,'level':18} for k in ['disarming','spell_copy','circling_birds','biting_cat','random_lightning','flying_broomstick','exploding_sand','speed_increasing_spell']],'companions':[{'kind':k,'level':18} for k in ['resource_painter','spell_copier','ball_striker']],'echo':None}
      async def match(number):
       host=await api('/rooms',{});room=host['room_id'];guest=await api(f'/rooms/{room}/join',{});route=lambda suffix:f'/rooms/{room}/{suffix}'
-      for player in (host,guest):await api(route('prepare'),{'loadout':loadout,'software_version':'0.1.0','definitions_hash':digest},player['token'])
+      for player in (host,guest):await api(route('prepare'),{'loadout':loadout,'software_version':'0.2.0','definitions_hash':digest},player['token'])
       await api(route('intent'),{'server_id':sid,'pair_id':begin['pair_id']},host['token'])
       for _ in range(100):
        status=await api('/rooms/'+room,token=host['token']);challenge=status.get('challenge')

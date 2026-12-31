@@ -2,9 +2,10 @@
 import builtins, argparse, asyncio, datetime, email.utils, json, os, queue, re, shutil, signal, socket, subprocess, sys, tempfile, threading, time
 from pathlib import Path
 from startup_timing import mark
+from public_gate import spawn_with_gate
+from runtime_paths import management_command
 from urllib.parse import urlsplit
 ROOT=Path(__file__).resolve().parent.parent
-CG=ROOT/'cg'
 URL=re.compile(r'https://[a-z0-9-]+\.trycloudflare\.com',re.I)
 
 SIMPLE=False
@@ -26,6 +27,11 @@ def brief(message):
 class StartupError(Exception):pass
 class PermanentPublicError(StartupError):pass
 
+def cg_command(platform=None):
+    # The Windows wrapper uses the same management entry point without trying
+    # to execute the Unix shell script as a native executable.
+    return management_command('cg', ROOT, platform=platform)
+
 def retry_delay(attempt,lines):
     text='\n'.join(lines)
     if not re.search(r'(?<!\d)429(?!\d)',text):return min(attempt,3)
@@ -40,7 +46,7 @@ def retry_delay(attempt,lines):
     return (5,10,20)[attempt-1]
 
 def cli(action,data_dir,*args):
-    result=subprocess.run([str(CG),action,'--data-dir',str(data_dir),*map(str,args)],cwd=ROOT,text=True,capture_output=True)
+    result=subprocess.run([*cg_command(),action,'--data-dir',str(data_dir),*map(str,args)],cwd=ROOT,text=True,capture_output=True)
     if result.returncode:raise StartupError(f'cg {action} 失败：{result.stderr.strip() or result.stdout.strip()}')
     return result.stdout
 
@@ -208,13 +214,13 @@ def main():
         mark("public.configured")
         STAGE='本地服务启动错误'
         gate_read,gate_write=os.pipe()
-        try:process=subprocess.Popen([str(CG),'start','--data-dir',str(root),*(['--simple'] if args.simple else [])],cwd=ROOT,env={**os.environ,'CG_PUBLIC_READY_FD':str(gate_read)},pass_fds=(gate_read,),stderr=DETAIL if SIMPLE else None)
+        try:process=spawn_with_gate([*cg_command(),'start','--data-dir',str(root),*(['--simple'] if args.simple else [])],gate_read,cwd=ROOT,env=os.environ,stderr=DETAIL if SIMPLE else None)
         finally:os.close(gate_read)
         deadline=time.monotonic()+90
         while time.monotonic()<deadline:
             if process.poll() is not None:raise StartupError(f'联合服务启动失败（退出码 {process.returncode}）')
             if any(t.process.poll() is not None for t in tunnels):raise StartupError('隧道在启动期间退出')
-            result=subprocess.run([str(CG),'status','--data-dir',str(root)],cwd=ROOT,capture_output=True,text=True)
+            result=subprocess.run([*cg_command(),'status','--data-dir',str(root)],cwd=ROOT,capture_output=True,text=True)
             if result.returncode==0:
                 status=json.loads(result.stdout)
                 components=status.get('components')

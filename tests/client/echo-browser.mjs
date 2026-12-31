@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import net from 'node:net';
-import {spawn} from 'node:child_process';
+import {spawn} from '../support/process.mjs';
 import {setTimeout as delay} from 'node:timers/promises';
 import {chromium} from '../browser-dependency.mjs';
 

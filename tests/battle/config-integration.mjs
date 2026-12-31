@@ -1,3 +1,4 @@
+import {raceWithTimeout} from '../support/race-timeout.mjs';
 import {flatBattleFixture} from '../support/battle-config.mjs';
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
@@ -9,11 +10,11 @@ import {setTimeout as delay} from 'node:timers/promises';
 const dir=await mkdtemp(join(tmpdir(),'cg-config-'));
 const path=join(dir,'battle.json');
 const defaults=flatBattleFixture(JSON.parse(await readFile('server/config/battle.json','utf8'))); await writeFile(path,JSON.stringify({...defaults,width:300,height:120,player_hit_radius:7,player_speed:24,player_max_health:120,test_keep_cost:3,test_keep_windup:1.5,test_deck:['test_keep','test_keep','test_keep','test_keep','test_keep'],test_companions:[]}));
-const port=await new Promise((resolve,reject)=>{const s=net.createServer();s.on('error',reject);s.listen(0,'127.0.0.1',()=>{const n=s.address().port;s.close(()=>resolve(n));});});
+const port = process.env.CG_TEST_LEASED_PORT ? Number(process.env.CG_TEST_LEASED_PORT) : await new Promise((resolve,reject)=>{const s=net.createServer();s.on('error',reject);s.listen(0,'127.0.0.1',()=>{const n=s.address().port;s.close(()=>resolve(n));});});
 const server=spawn('server/target/debug/common-ground-server',[],{env:{...process.env,CG_SERVER_PORT:String(port),CG_BATTLE_CONFIG:path},stdio:['ignore','pipe','inherit']});
 let socket;
 try {
- await Promise.race([new Promise((resolve,reject)=>{server.stdout.on('data',d=>{if(String(d).includes('listening')) resolve();});server.on('exit',()=>reject(new Error('server exited before starting')));}),delay(5000).then(()=>{throw Error('startup timeout');})]);
+ await raceWithTimeout(new Promise((resolve,reject)=>{server.stdout.on('data',d=>{if(String(d).includes('listening')) resolve();});server.on('exit',()=>reject(new Error('server exited before starting')));}), 5000, ()=>{throw Error('startup timeout');});
  socket=new WebSocket(`ws://127.0.0.1:${port}`);const messages=[];socket.addEventListener('message',e=>{const m=JSON.parse(e.data);messages.push(m);if(m.type==='snapshot')socket.send(JSON.stringify({type:'ack',seq:m.seq,token:m.ack_token}));});
  await new Promise((resolve,reject)=>{socket.addEventListener('open',resolve,{once:true});socket.addEventListener('error',reject,{once:true});});
  for(let i=0;i<100 && !messages.some(x=>x.type==='snapshot');i++) await delay(20);

@@ -27,8 +27,8 @@ try{
  await delay(150);let before=await poll(p.room_id,p.token,()=>true);assert.equal(before.queue_length,2);assert.equal(before.processing,false);
  const q=(await request('join',null)).data;assert.equal(q.player_slot,2);
  const hash=createHash('sha256').update(await readFile('server/config/battle.json')).digest('hex');
- assert.equal((await request('prepare',p.token,{loadout:loadout(),software_version:"0.1.0",definitions_hash:hash})).status,200);
- assert.equal((await request('prepare',q.token,{loadout:loadout(true),software_version:"0.1.0",definitions_hash:hash})).status,200);
+ assert.equal((await request('prepare',p.token,{loadout:loadout(),software_version:"0.2.0",definitions_hash:hash})).status,200);
+ assert.equal((await request('prepare',q.token,{loadout:loadout(true),software_version:"0.2.0",definitions_hash:hash})).status,200);
  let challenge=(await poll(p.room_id,p.token,r=>r.challenge)).challenge;
  assert.equal(challenge.pair_id,'missing');assert.equal((await request('sign',p.token,await signedChallenge(challenge))).status,400);
  challenge=(await poll(p.room_id,p.token,r=>r.challenge&&r.challenge.pair_id==='pair')).challenge;
@@ -47,8 +47,8 @@ try{
  assert.notEqual(e1.ticket,e2.ticket);assert.equal((await request('leave',q.token)).status,200);
  assert.equal((await api(cgPort,`/rooms/${p.room_id}/entry`,{token:p.token})).status,409);
  const replacement=(await request('join',null)).data;assert.equal(replacement.player_slot,2);
- assert.equal((await request('prepare',p.token,{loadout:loadout(),software_version:"0.1.0",definitions_hash:hash})).status,200);
- assert.equal((await request('prepare',replacement.token,{loadout:loadout(true),software_version:"0.1.0",definitions_hash:hash})).status,200);
+ assert.equal((await request('prepare',p.token,{loadout:loadout(),software_version:"0.2.0",definitions_hash:hash})).status,200);
+ assert.equal((await request('prepare',replacement.token,{loadout:loadout(true),software_version:"0.2.0",definitions_hash:hash})).status,200);
  assert.equal((await request('intent',p.token,{server_id:'S1',pair_id:'pair'})).status,200);
  challenge=(await poll(p.room_id,p.token,r=>r.challenge)).challenge;
  assert.equal((await request('sign',p.token,oldApplication)).status,400);
@@ -63,7 +63,7 @@ try{
  const other=(await api(cgPort,'/rooms',{method:'POST',body:{automatic:true}})).data;
  const orq=(suffix,token,body={})=>api(cgPort,`/rooms/${other.room_id}/${suffix}`,{method:'POST',token,body});
  const guest=(await orq('join',null)).data;
- await orq('prepare',other.token,{loadout:loadout(),software_version:"0.1.0",definitions_hash:hash});await orq('prepare',guest.token,{loadout:loadout(true),software_version:"0.1.0",definitions_hash:hash});
+ await orq('prepare',other.token,{loadout:loadout(),software_version:"0.2.0",definitions_hash:hash});await orq('prepare',guest.token,{loadout:loadout(true),software_version:"0.2.0",definitions_hash:hash});
  await orq('intent',other.token,{server_id:'S1',pair_id:'pair'});
  const oc=(await poll(other.room_id,other.token,r=>r.challenge)).challenge;
  assert.equal((await orq('sign',other.token,await signedChallenge(oc))).status,200);
@@ -71,7 +71,7 @@ try{
  const partial=await connect(oe1);await delay(150);assert(partial.frames.length&&partial.frames.every(frame=>frame.tick===0));
  assert.equal((await orq('unprepare',guest.token)).status,200);assert.equal((await api(cgPort,`/rooms/${other.room_id}/entry`,{token:other.token})).status,409);
  const stale=new WebSocket(oe2.battle_url);sockets.push(stale);await new Promise((resolve,reject)=>{stale.onopen=resolve;stale.onerror=reject});const staleClosed=new Promise((resolve,reject)=>{stale.onclose=resolve;setTimeout(()=>reject(Error('stale ticket remained connected')),3000).unref();});stale.send(JSON.stringify({type:'join_battle',battle_id:oe2.battle_id,player_slot:oe2.player_slot,ticket:oe2.ticket}));await staleClosed;
- await orq('prepare',guest.token,{loadout:loadout(true),software_version:"0.1.0",definitions_hash:hash});const newChallenge=(await poll(other.room_id,other.token,r=>r.challenge)).challenge;
+ await orq('prepare',guest.token,{loadout:loadout(true),software_version:"0.2.0",definitions_hash:hash});const newChallenge=(await poll(other.room_id,other.token,r=>r.challenge)).challenge;
  assert.notEqual(newChallenge.request_id,oc.request_id);assert.equal((await orq('sign',other.token,await signedChallenge(newChallenge))).status,200);
  const previousBattle=oe1.battle_id;oe1=(await api(cgPort,`/rooms/${other.room_id}/entry`,{token:other.token})).data;oe2=(await api(cgPort,`/rooms/${other.room_id}/entry`,{token:guest.token})).data;assert.notEqual(oe1.battle_id,previousBattle);
  assert.notEqual(oe1.battle_id,a1.battle_id);const ow1=await connect(oe1),ow2=await connect(oe2);for(let i=0;i<100&&!ow1.frames.some(f=>f.tick>0);i++)await delay(50);assert(ow1.frames.some(f=>f.tick>0));

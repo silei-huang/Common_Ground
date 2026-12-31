@@ -1,5 +1,5 @@
 """Isolated TLS-terminating proxy smoke test; generated CA stays inside temp directory."""
-import asyncio,os,socket,ssl,subprocess,tempfile,time,unittest,json
+import asyncio,os,socket,ssl,subprocess,tempfile,time,unittest,json,sys
 from pathlib import Path
 from aiohttp import ClientSession,ClientTimeout,WSServerHandshakeError
 ROOT=Path(__file__).resolve().parent.parent.parent
@@ -9,7 +9,7 @@ def port():
 class ProxyTest(unittest.TestCase):
  def test_tls_proxy_http_and_battle_upgrade(self):
   with tempfile.TemporaryDirectory() as tmp:
-   root=Path(tmp)/'state';cert=Path(tmp)/'cert.pem';key=Path(tmp)/'key.pem';ports=[port() for _ in range(6)];env={**os.environ,'HOME':tmp};base=[str(ROOT/'cg'),'--data-dir',str(root)]
+   root=Path(tmp)/'state';cert=Path(tmp)/'cert.pem';key=Path(tmp)/'key.pem';ports=[port() for _ in range(6)];env={**os.environ,'HOME':tmp,**({'USERPROFILE':tmp} if os.name=='nt' else {})};base=([sys.executable,str(ROOT/'management/windows_entry.py'),'cg'] if os.name=='nt' else [str(ROOT/'cg')])+['--data-dir',str(root)]
    subprocess.run(['openssl','req','-x509','-newkey','rsa:2048','-nodes','-keyout',str(key),'-out',str(cert),'-days','1','-subj','/CN=localhost','-addext','subjectAltName=DNS:localhost'],check=True,capture_output=True)
    options=['--server-port',str(ports[0]),'--server-gateway-port',str(ports[1]),'--controller-port',str(ports[2]),'--controller-gateway-port',str(ports[3]),'--web-port',str(ports[4]),'--management-gateway-port',str(ports[5])]
    subprocess.run([*base,'setup',*options],cwd=ROOT,env=env,capture_output=True,check=True)
@@ -18,7 +18,7 @@ class ProxyTest(unittest.TestCase):
     end=time.monotonic()+20
     while time.monotonic()<end:
      r=subprocess.run([*base,'status'],cwd=ROOT,env=env,capture_output=True,text=True)
-     if r.returncode==0 and all(json.loads(r.stdout)['components'].values()):break
+     if r.returncode==0 and len(json.loads(r.stdout).get('components',{}))==6 and all(json.loads(r.stdout)['components'].values()):break
      if proc.poll() is not None:self.fail(proc.stderr.read().decode())
      time.sleep(.1)
     else:self.fail('joint startup timeout')
@@ -50,7 +50,10 @@ class ProxyTest(unittest.TestCase):
      try:
       async with ClientSession(timeout=ClientTimeout(total=5)) as session:
        async with session.get(f'https://localhost:{proxy_port}/runtime-config.json',ssl=trusted) as response:
-        self.assertEqual(response.status,200);self.assertIsNone((await response.json())['controller_url'])
+        self.assertEqual(response.status,200)
+        configured=json.loads(r.stdout)['public_urls']['controller']
+        self.assertEqual(configured,f'http://127.0.0.1:{ports[3]}')
+        self.assertEqual((await response.json())['controller_url'],configured)
        async with session.get(f'https://localhost:{proxy_port}/management',ssl=trusted) as response:self.assertEqual(response.status,403)
        async with session.get(f'https://localhost:{proxy_port}/',ssl=trusted,headers={'Host':'untrusted.invalid'}) as response:self.assertEqual(response.status,403)
        async with session.ws_connect(f'wss://localhost:{proxy_port}/battle',ssl=trusted,origin=f'https://localhost:{proxy_port}') as ws:

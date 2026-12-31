@@ -112,7 +112,7 @@ impl TryFrom<WireRegistration> for Registration {
     }
 }
 /// Local administrator commands; neither private keys nor credentials are accepted.
-pub(crate) fn admin(args: &[String]) -> Result<bool, Box<dyn std::error::Error>> {
+pub(crate) async fn admin(args: &[String]) -> Result<bool, Box<dyn std::error::Error>> {
     match args {
         [cmd, server, path] if cmd == "auth-init" => {
             Admission::initialize(server.clone(), Path::new(path))
@@ -144,20 +144,38 @@ pub(crate) fn admin(args: &[String]) -> Result<bool, Box<dyn std::error::Error>>
             println!("Authorization revoked locally");
             Ok(true)
         }
-        #[cfg(unix)]
         [cmd, socket, pair] if cmd == "auth-revoke-live" => {
-            use std::io::{Read, Write};
-            let mut stream = std::os::unix::net::UnixStream::connect(socket)?;
-            stream.set_read_timeout(Some(Duration::from_secs(5)))?;
-            stream.write_all(
-                serde_json::json!({"type":"revoke","pair_id":pair})
-                    .to_string()
-                    .as_bytes(),
-            )?;
-            stream.shutdown(std::net::Shutdown::Write)?;
-            let mut response = String::new();
-            stream.take(4096).read_to_string(&mut response)?;
-            let value: serde_json::Value = serde_json::from_str(&response)?;
+            #[cfg(unix)]
+            if {
+                use std::os::unix::fs::FileTypeExt;
+                std::fs::symlink_metadata(socket)?.file_type().is_socket()
+            } {
+                use std::io::{Read, Write};
+                let mut stream = std::os::unix::net::UnixStream::connect(socket)?;
+                stream.set_read_timeout(Some(Duration::from_secs(5)))?;
+                stream.write_all(
+                    serde_json::json!({"type":"revoke","pair_id":pair})
+                        .to_string()
+                        .as_bytes(),
+                )?;
+                stream.shutdown(std::net::Shutdown::Write)?;
+                let mut response = String::new();
+                stream.take(4096).read_to_string(&mut response)?;
+                let value: serde_json::Value = serde_json::from_str(&response)?;
+                if value.get("type").and_then(|v| v.as_str()) != Some("revocation_confirmed") {
+                    return Err("live revocation rejected".into());
+                }
+                println!("Authorization revoked locally");
+                return Ok(true);
+            }
+            let (port, instance, secret) = read_admin_endpoint(Path::new(socket))?;
+            let payload = serde_json::json!({"type":"revoke","pair_id":pair}).to_string();
+            let raw = timeout(
+                Duration::from_secs(5),
+                crate::local_ipc::request(port, instance, secret, payload.as_bytes()),
+            )
+            .await??;
+            let value: serde_json::Value = serde_json::from_slice(&raw)?;
             if value.get("type").and_then(|v| v.as_str()) != Some("revocation_confirmed") {
                 return Err("live revocation rejected".into());
             }
@@ -168,7 +186,84 @@ pub(crate) fn admin(args: &[String]) -> Result<bool, Box<dyn std::error::Error>>
         _ => Err("invalid administrative command".into()),
     }
 }
-#[cfg(unix)]
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct AdminEndpointRecord {
+    schema: u8,
+    port: u16,
+    instance: String,
+    secret: String,
+}
+
+fn read_admin_endpoint(
+    path: &Path,
+) -> Result<(u16, [u8; 16], [u8; 32]), Box<dyn std::error::Error>> {
+    use fs2::FileExt;
+    use std::io::Read;
+    let mut lockpath = path.as_os_str().to_os_string();
+    lockpath.push(".lock");
+    #[cfg(windows)]
+    let parent = crate::platform_private::ParentGuard::open(path)?;
+    #[cfg(windows)]
+    let lock = parent.open_existing(Path::new(&lockpath), true)?;
+    #[cfg(windows)]
+    let file = parent.open_existing(path, false)?;
+    #[cfg(unix)]
+    let open = |name: &Path, write: bool| -> std::io::Result<std::fs::File> {
+        use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
+        let file = std::fs::OpenOptions::new()
+            .read(true)
+            .write(write)
+            .custom_flags(libc::O_NOFOLLOW)
+            .open(name)?;
+        let metadata = file.metadata()?;
+        if !metadata.is_file()
+            || metadata.uid() != unsafe { libc::geteuid() }
+            || metadata.mode() & 0o077 != 0
+        {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::PermissionDenied,
+                "unsafe local admin endpoint",
+            ));
+        }
+        Ok(file)
+    };
+    #[cfg(unix)]
+    let lock = open(Path::new(&lockpath), true)?;
+    #[cfg(unix)]
+    let file = open(path, false)?;
+    match lock.try_lock_exclusive() {
+        Ok(()) => return Err("local admin endpoint is not active".into()),
+        Err(error) if lock_is_busy(&error) => {}
+        Err(error) => return Err(error.into()),
+    }
+    let mut raw = Vec::new();
+    file.take(4097).read_to_end(&mut raw)?;
+    if raw.len() > 4096 {
+        return Err("local admin endpoint too large".into());
+    }
+    let record: AdminEndpointRecord = serde_json::from_slice(&raw)?;
+    if record.schema != 1 || record.port == 0 {
+        return Err("invalid local admin endpoint".into());
+    }
+    Ok((
+        record.port,
+        decode_admin_hex(&record.instance)?,
+        decode_admin_hex(&record.secret)?,
+    ))
+}
+
+fn lock_is_busy(error: &std::io::Error) -> bool {
+    if error.kind() == std::io::ErrorKind::WouldBlock {
+        return true;
+    }
+    #[cfg(windows)]
+    if error.raw_os_error() == Some(33) {
+        return true;
+    } // ERROR_LOCK_VIOLATION
+    false
+}
 #[derive(Deserialize)]
 #[serde(tag = "type", deny_unknown_fields)]
 enum LocalAdmin {
@@ -272,92 +367,140 @@ async fn serve_admin(
             if !matches!(read, Ok(Ok(_))) || bytes.len() > 4096 {
                 return;
             }
-            let reply = match serde_json::from_slice::<LocalAdmin>(&bytes) {
-                Ok(LocalAdmin::Revoke { pair_id })
-                    if admission.revoke(&server_id, &pair_id).is_ok() =>
-                {
-                    serde_json::json!({"type":"revocation_confirmed"})
-                }
-                Ok(LocalAdmin::CodeCreate { lifetime, note }) => {
-                    let now = SystemTime::now()
-                        .duration_since(UNIX_EPOCH)
-                        .ok()
-                        .map(|t| t.as_secs());
-                    if let Some((now, expires)) =
-                        now.and_then(|n| n.checked_add(lifetime).map(|e| (n, e)))
-                    {
-                        let code: [u8; 32] = rand::random();
-                        let digest: [u8; 32] = Sha256::digest(code).into();
-                        let id = format!("{:016x}", rand::random::<u64>());
-                        if admission
-                            .issue_code(digest, id.clone(), note, now, expires)
-                            .is_ok()
-                        {
-                            let value = code
-                                .iter()
-                                .map(|byte| format!("{byte:02x}"))
-                                .collect::<String>();
-                            serde_json::json!({"type":"code_created","id":id,"code":value,"expires":expires})
-                        } else {
-                            serde_json::json!({"type":"request_rejected"})
-                        }
-                    } else {
-                        serde_json::json!({"type":"request_rejected"})
-                    }
-                }
-                Ok(LocalAdmin::CodeList) => {
-                    serde_json::json!({"type":"code_list","codes":admission.code_summaries()})
-                }
-                Ok(LocalAdmin::CodeCancel { id }) if admission.cancel_code(&id).is_ok() => {
-                    serde_json::json!({"type":"code_cancelled"})
-                }
-                Ok(LocalAdmin::PendingList) => {
-                    let items = pending.lock().unwrap();
-                    let values:Vec<_>=items.iter().map(|(id,item)|serde_json::json!({"id":id,"message":item.message,"created":item.created,"outcome":item.outcome,"fingerprint":item.fingerprint[..8].iter().map(|b|format!("{b:02x}")).collect::<String>()})).collect();
-                    serde_json::json!({"type":"pending_list","requests":values})
-                }
-                Ok(LocalAdmin::PendingApprove { id }) => {
-                    let mut items = pending.lock().unwrap();
-                    let now = SystemTime::now()
-                        .duration_since(UNIX_EPOCH)
-                        .ok()
-                        .map(|t| t.as_secs())
-                        .unwrap_or(0);
-                    match items.get_mut(&id) {
-                        Some(item)
-                            if item.outcome == "pending"
-                                && now >= item.created
-                                && now.saturating_sub(item.created) < 120
-                                && admission
-                                    .approve_online(
-                                        item.registration.clone(),
-                                        &id,
-                                        item.fingerprint,
-                                    )
-                                    .is_ok() =>
-                        {
-                            item.outcome = "approved";
-                            serde_json::json!({"type":"pending_approved"})
-                        }
-                        _ => serde_json::json!({"type":"request_rejected"}),
-                    }
-                }
-                Ok(LocalAdmin::PendingReject { id }) => {
-                    let mut items = pending.lock().unwrap();
-                    match items.get_mut(&id) {
-                        Some(item) if item.outcome == "pending" => {
-                            item.outcome = "rejected";
-                            serde_json::json!({"type":"pending_rejected"})
-                        }
-                        _ => serde_json::json!({"type":"request_rejected"}),
-                    }
-                }
-                Ok(LocalAdmin::AuthorizationList) => {
-                    serde_json::json!({"type":"authorization_list","authorizations":admission.authorization_summaries()})
-                }
-                _ => serde_json::json!({"type":"revocation_rejected"}),
-            };
+            let reply = handle_admin(&bytes, &admission, &server_id, &pending);
             let _ = stream.write_all(reply.to_string().as_bytes()).await;
+        });
+    }
+}
+fn handle_admin(
+    bytes: &[u8],
+    admission: &Admission,
+    server_id: &str,
+    pending: &PendingRequests,
+) -> serde_json::Value {
+    match serde_json::from_slice::<LocalAdmin>(bytes) {
+        Ok(LocalAdmin::Revoke { pair_id }) if admission.revoke(server_id, &pair_id).is_ok() => {
+            serde_json::json!({"type":"revocation_confirmed"})
+        }
+        Ok(LocalAdmin::CodeCreate { lifetime, note }) => {
+            let now = SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .ok()
+                .map(|t| t.as_secs());
+            if let Some((now, expires)) = now.and_then(|n| n.checked_add(lifetime).map(|e| (n, e)))
+            {
+                let code: [u8; 32] = rand::random();
+                let digest: [u8; 32] = Sha256::digest(code).into();
+                let id = format!("{:016x}", rand::random::<u64>());
+                if admission
+                    .issue_code(digest, id.clone(), note, now, expires)
+                    .is_ok()
+                {
+                    let value = code
+                        .iter()
+                        .map(|byte| format!("{byte:02x}"))
+                        .collect::<String>();
+                    serde_json::json!({"type":"code_created","id":id,"code":value,"expires":expires})
+                } else {
+                    serde_json::json!({"type":"request_rejected"})
+                }
+            } else {
+                serde_json::json!({"type":"request_rejected"})
+            }
+        }
+        Ok(LocalAdmin::CodeList) => {
+            serde_json::json!({"type":"code_list","codes":admission.code_summaries()})
+        }
+        Ok(LocalAdmin::CodeCancel { id }) if admission.cancel_code(&id).is_ok() => {
+            serde_json::json!({"type":"code_cancelled"})
+        }
+        Ok(LocalAdmin::PendingList) => {
+            let items = pending.lock().unwrap();
+            let values:Vec<_>=items.iter().map(|(id,item)|serde_json::json!({"id":id,"message":item.message,"created":item.created,"outcome":item.outcome,"fingerprint":item.fingerprint[..8].iter().map(|b|format!("{b:02x}")).collect::<String>()})).collect();
+            serde_json::json!({"type":"pending_list","requests":values})
+        }
+        Ok(LocalAdmin::PendingApprove { id }) => {
+            let mut items = pending.lock().unwrap();
+            let now = SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .ok()
+                .map(|t| t.as_secs())
+                .unwrap_or(0);
+            match items.get_mut(&id) {
+                Some(item)
+                    if item.outcome == "pending"
+                        && now >= item.created
+                        && now.saturating_sub(item.created) < 120
+                        && admission
+                            .approve_online(item.registration.clone(), &id, item.fingerprint)
+                            .is_ok() =>
+                {
+                    item.outcome = "approved";
+                    serde_json::json!({"type":"pending_approved"})
+                }
+                _ => serde_json::json!({"type":"request_rejected"}),
+            }
+        }
+        Ok(LocalAdmin::PendingReject { id }) => {
+            let mut items = pending.lock().unwrap();
+            match items.get_mut(&id) {
+                Some(item) if item.outcome == "pending" => {
+                    item.outcome = "rejected";
+                    serde_json::json!({"type":"pending_rejected"})
+                }
+                _ => serde_json::json!({"type":"request_rejected"}),
+            }
+        }
+        Ok(LocalAdmin::AuthorizationList) => {
+            serde_json::json!({"type":"authorization_list","authorizations":admission.authorization_summaries()})
+        }
+        _ => serde_json::json!({"type":"revocation_rejected"}),
+    }
+}
+
+fn decode_admin_hex<const N: usize>(value: &str) -> Result<[u8; N], &'static str> {
+    if value.len() != N * 2 || !value.bytes().all(|byte| byte.is_ascii_hexdigit()) {
+        return Err("invalid local admin credential");
+    }
+    let mut result = [0; N];
+    for (index, item) in result.iter_mut().enumerate() {
+        *item = u8::from_str_radix(&value[index * 2..index * 2 + 2], 16)
+            .map_err(|_| "invalid local admin credential")?;
+    }
+    Ok(result)
+}
+
+async fn serve_admin_tcp(
+    listener: TcpListener,
+    instance: [u8; 16],
+    secret: [u8; 32],
+    admission: Arc<Admission>,
+    server_id: String,
+    pending: PendingRequests,
+) {
+    while let Ok((mut stream, peer)) = listener.accept().await {
+        if !peer.ip().is_loopback() {
+            continue;
+        }
+        let admission = admission.clone();
+        let server_id = server_id.clone();
+        let pending = pending.clone();
+        tokio::spawn(async move {
+            let _ = timeout(Duration::from_secs(5), async {
+                let (session, bytes) =
+                    crate::local_ipc::receive(&mut stream, instance, secret).await?;
+                if bytes.len() > 4096 {
+                    return Err(std::io::Error::new(
+                        std::io::ErrorKind::InvalidData,
+                        "admin request too large",
+                    ));
+                }
+                let reply = handle_admin(&bytes, &admission, &server_id, &pending);
+                session
+                    .reply(&mut stream, reply.to_string().as_bytes())
+                    .await
+            })
+            .await;
         });
     }
 }
@@ -1017,8 +1160,40 @@ pub(crate) async fn run(
     let admission = Arc::new(admission);
     let bind = std::env::var("CG_MANAGED_BIND").unwrap_or_else(|_| "127.0.0.1:9601".into());
     let listener = TcpListener::bind(&bind).await?;
+    let admin_tcp = match std::env::var("CG_MANAGED_ADMIN_TCP_PORT") {
+        Ok(port) => {
+            let port: u16 = port.parse()?;
+            if port == 0 {
+                return Err("invalid local admin port".into());
+            }
+            let instance = decode_admin_hex::<16>(&std::env::var("CG_MANAGED_ADMIN_INSTANCE")?)?;
+            let secret = decode_admin_hex::<32>(&std::env::var("CG_MANAGED_ADMIN_CREDENTIAL")?)?;
+            Some((
+                TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, port)).await?,
+                instance,
+                secret,
+            ))
+        }
+        Err(std::env::VarError::NotPresent) => {
+            if std::env::var_os("CG_MANAGED_ADMIN_INSTANCE").is_some()
+                || std::env::var_os("CG_MANAGED_ADMIN_CREDENTIAL").is_some()
+            {
+                return Err("incomplete local admin configuration".into());
+            }
+            None
+        }
+        Err(error) => return Err(error.into()),
+    };
+    #[cfg(windows)]
+    if admin_tcp.is_none() {
+        return Err("local admin TCP is required on Windows".into());
+    }
     #[cfg(unix)]
-    let (admin_listener, admin_guard) = admin_socket(Path::new(&admin_path))?;
+    let admin_legacy = if admin_tcp.is_none() {
+        Some(admin_socket(Path::new(&admin_path))?)
+    } else {
+        None
+    };
     let state = Arc::new(Shared {
         manager: manager.clone(),
         admission,
@@ -1030,14 +1205,26 @@ pub(crate) async fn run(
         battle_key,
         pending: Arc::new(Mutex::new(BTreeMap::new())),
     });
+    if let Some((listener, instance, secret)) = admin_tcp {
+        tokio::spawn(serve_admin_tcp(
+            listener,
+            instance,
+            secret,
+            state.admission.clone(),
+            id.clone(),
+            state.pending.clone(),
+        ));
+    }
     #[cfg(unix)]
-    tokio::spawn(serve_admin(
-        admin_listener,
-        admin_guard,
-        state.admission.clone(),
-        id,
-        state.pending.clone(),
-    ));
+    if let Some((listener, guard)) = admin_legacy {
+        tokio::spawn(serve_admin(
+            listener,
+            guard,
+            state.admission.clone(),
+            id,
+            state.pending.clone(),
+        ));
+    }
     tokio::spawn(async move {
         let mut interval = tokio::time::interval(Duration::from_secs(1));
         loop {

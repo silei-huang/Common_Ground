@@ -450,19 +450,10 @@ fn snapshot_rates_are_exact_integer_divisors() {
         (30., 2),
         (20., 3),
         (15., 4),
-        (12., 5),
-        (10., 6),
-        (7.5, 8),
-        (6., 10),
-        (5., 12),
-        (4., 15),
-        (3., 20),
-        (2., 30),
-        (1., 60),
     ] {
         assert_eq!(snapshot_period(hz), Some(ticks));
     }
-    for hz in [0., 7., 8., 7.5001, -1., f64::NAN, f64::INFINITY] {
+    for hz in [0., 1., 2., 3., 4., 5., 6., 7., 7.5, 8., 10., 12., 7.5001, -1., f64::NAN, f64::INFINITY] {
         assert_eq!(snapshot_period(hz), None);
     }
 }

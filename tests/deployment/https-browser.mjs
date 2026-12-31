@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
-import {execFileSync} from 'node:child_process';
+import {execFileSync} from '../support/process.mjs';
 import {mkdtemp,readFile,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
-import {join,resolve,extname} from 'node:path';
+import {join,resolve,extname,relative,isAbsolute} from 'node:path';
 import https from 'node:https';
 import {chromium} from '../browser-dependency.mjs';
 
@@ -13,7 +13,7 @@ try {
  execFileSync('openssl',['req','-x509','-newkey','rsa:2048','-nodes','-keyout',key,'-out',cert,'-days','1','-subj','/CN=localhost'],{stdio:'ignore'});
  const root=resolve('client/dist');
  server=https.createServer({key:await readFile(key),cert:await readFile(cert)},async(req,res)=>{
-  try {const pathname=new URL(req.url,'https://localhost').pathname;const path=resolve(root,'.'+(pathname==='/'?'/index.html':pathname));if(!path.startsWith(root+'/'))throw Error('path');const types={'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json'};res.setHeader('Content-Type',types[extname(path)]??'application/octet-stream');res.end(await readFile(path));}catch{res.writeHead(404);res.end();}
+  try {const pathname=new URL(req.url,'https://localhost').pathname;const path=resolve(root,'.'+(pathname==='/'?'/index.html':pathname));const rel=relative(root,path);if(!rel||rel.startsWith('..')||isAbsolute(rel))throw Error('path');const types={'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json'};res.setHeader('Content-Type',types[extname(path)]??'application/octet-stream');res.end(await readFile(path));}catch{res.writeHead(404);res.end();}
  });
  await new Promise(r=>server.listen(0,'127.0.0.1',r));
  browser=await chromium.launch({...(process.env.CG_CHROME_PATH ? {executablePath:process.env.CG_CHROME_PATH} : {channel:'chrome'}),headless:true});

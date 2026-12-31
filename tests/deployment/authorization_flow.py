@@ -1,6 +1,6 @@
 """Real signed authorization through Gateway, Controller and Server; isolated PTY.
 Public variants simulate tunnel provisioning/readiness only, not authorization.
-Run with controller/.venv/bin/python -m unittest discover -s tests/deployment -p g4_authorization.py -v.
+Run with controller/.venv/bin/python -m unittest discover -s tests/deployment -p authorization_flow.py -v.
 """
 import hashlib,json,os,pty,re,select,secrets,socket,subprocess,sys,tempfile,time,unittest,urllib.request
 from pathlib import Path

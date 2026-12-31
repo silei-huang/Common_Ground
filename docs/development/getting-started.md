@@ -4,7 +4,7 @@
 
 ## 环境和构建
 
-需要 Rust/Cargo、Python 3、C 编译器、Node.js 和 npm。具体 Python 依赖由 `controller/requirements.txt` 指定，客户端锁文件位于 `client/package-lock.json`；测试工具的版本及可选浏览器依赖见[测试说明](testing.md)。以下是 Unix shell 示例，Windows 原生启动未验收：
+需要 Rust/Cargo、Python 3、C 编译器、Node.js 和 npm。具体 Python 依赖由 `controller/requirements.txt` 指定，客户端锁文件位于 `client/package-lock.json`；测试工具的版本及可选浏览器依赖见[测试说明](testing.md)。以下是 Unix shell 示例。Windows 原生源码回归已完成，Windows 用户应使用对应的原生命令入口：
 
 ```sh
 DATA_DIR="$HOME/common-ground-development"

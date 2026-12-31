@@ -4,10 +4,13 @@ from aiohttp import web
 from aiohttp.test_utils import TestClient,TestServer
 ROOT=Path(__file__).resolve().parents[2];sys.path.insert(0,str(ROOT/'gateway'))
 import controller_gateway
+from platform_support.secure_files import ensure_private_directory, create_private_file
 
 class GatewayTests(unittest.IsolatedAsyncioTestCase):
  async def asyncSetUp(self):
-  self.tmp=tempfile.TemporaryDirectory();secret=Path(self.tmp.name)/'gateway.secret';secret.write_text('a'*64);secret.chmod(0o600);self.calls=[];self.close_upstream=False
+  self.tmp=tempfile.TemporaryDirectory();self.addCleanup(self.tmp.cleanup)
+  private=Path(self.tmp.name)/'private';ensure_private_directory(private)
+  secret=private/'gateway.secret';create_private_file(secret,b'a'*64);self.calls=[];self.close_upstream=False
   async def endpoint(request):
    self.calls.append((request.headers.get('Authorization'),request.headers.get('Cookie'),request.headers.get('X-CG-Gateway'),request.transport.get_extra_info('peername')))
    response=web.Response(text='{}',content_type='application/json');response.set_cookie('ignore','value')

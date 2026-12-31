@@ -1,6 +1,6 @@
 # Third-party dependency notices
 
-Dependency metadata inventory for this source-only distribution. Third-party packages are not relicensed under the project license. Dependencies are obtained separately by the build tools; this inventory includes platform-specific and development dependencies and is not a complete binary redistribution notice. Consult the upstream license and copyright notices before redistributing dependencies or compiled artifacts. Rust and npm package names and versions are inventoried from `server/Cargo.lock` and `client/package-lock.json`; Python entries reflect the tested environment, not a fully locked transitive dependency set. The license column records declared metadata, not an independent legal determination. External tools such as cloudflared are not bundled.
+Dependency metadata inventory for the source tree and standalone distributions. Third-party packages are not relicensed under the project license. Dependencies are obtained by the build tools and selected runtime dependencies are included in standalone distributions; this inventory includes platform-specific and development dependencies and is not a complete binary redistribution notice. Consult the upstream license and copyright notices before redistributing dependencies or compiled artifacts. Rust and npm package names and versions are inventoried from `server/Cargo.lock` and `client/package-lock.json`; Python entries reflect the tested environment, not a fully locked transitive dependency set. The license column records declared metadata, not an independent legal determination. External tools such as cloudflared are not bundled.
 
 | Ecosystem | Package | Version | Declared license |
 |---|---|---|---|
@@ -13,6 +13,8 @@ Dependency metadata inventory for this source-only distribution. Third-party pac
 | Python | frozenlist | 1.8.0 | Apache-2.0 |
 | Python | idna | 3.22 | BSD-3-Clause |
 | Python | multidict | 7.3.0 | Apache-2.0 |
+| Python | portalocker | 3.2.0 | See bundled package license |
+| Python | pywin32 (Windows only) | 311 | See bundled package license |
 | Python | propcache | 0.5.4 | Apache-2.0 |
 | Python | pycparser | 3.12 | BSD-3-Clause |
 | Python | typing_extensions | 4.16.0 | PSF-2.0 |
@@ -178,4 +180,4 @@ Dependency metadata inventory for this source-only distribution. Third-party pac
 
 ## Evidence scope
 
-License files were collected for 117 of 171 dependency records. The remaining 54 platform-specific esbuild, Rollup and winapi packages have no collected package-level license text. Upstream references do not establish complete binary redistribution compliance. Dependencies and their binaries are not bundled in this source snapshot.
+License files were collected for 117 of 171 dependency records. The remaining 54 platform-specific esbuild, Rollup and winapi packages have no collected package-level license text. Upstream references do not establish complete binary redistribution compliance. Dependencies and their binaries are not bundled in the source snapshot. Standalone distributions include selected dependencies and a Python runtime; consult the accompanying `licenses/` directory and generated dependency inventories for the actual platform-specific contents. The historical collection counts above predate the standalone distribution inventory and do not establish its coverage.

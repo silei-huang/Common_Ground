@@ -1,3 +1,4 @@
+import {raceWithTimeout} from '../support/race-timeout.mjs';
 import {flatBattleFixture} from '../support/battle-config.mjs';
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
@@ -22,7 +23,7 @@ const other=['disarming','spell_copy','circling_birds','biting_cat','random_ligh
 const config=join(dir,'battle.json'),loadouts=join(dir,'loadouts.json');
 await writeFile(config,JSON.stringify(cfg));
 await writeFile(loadouts,JSON.stringify([{cards,companions:[],echo:'expensive_spell_caster'},{cards:other,companions:[],echo:'cheap_spell_caster'}]));
-const port=await new Promise(resolve=>{const s=net.createServer().listen(0,'127.0.0.1',()=>{const p=s.address().port;s.close(()=>resolve(p));});});
+const port = process.env.CG_TEST_LEASED_PORT ? Number(process.env.CG_TEST_LEASED_PORT) : await new Promise(resolve=>{const s=net.createServer().listen(0,'127.0.0.1',()=>{const p=s.address().port;s.close(()=>resolve(p));});});
 const server=spawn('server/target/debug/common-ground-server',[],{env:{...process.env,CG_SERVER_PORT:String(port),CG_BATTLE_CONFIG:config,CG_PLAYER_LOADOUTS:loadouts},stdio:['ignore','pipe','pipe']});
 const sockets=[];let errors='';server.stderr.on('data',d=>errors+=d);
 async function until(fn,label){for(let i=0;i<300;i++){const result=fn();if(result)return result;await delay(20);}throw Error(`timeout: ${label}; ${errors}`);}
@@ -34,7 +35,7 @@ async function connect(compact){
  ws.send(JSON.stringify({type:'snapshot_rate',hz:60}));return {ws,frames};
 }
 try {
- await Promise.race([new Promise((resolve,reject)=>{server.stdout.once('data',resolve);server.once('exit',code=>reject(Error(`server exit ${code}: ${errors}`)));}),delay(5000).then(()=>{throw Error(`server startup: ${errors}`);})]);
+ await raceWithTimeout(new Promise((resolve,reject)=>{server.stdout.once('data',resolve);server.once('exit',code=>reject(Error(`server exit ${code}: ${errors}`)));}), 5000, ()=>{throw Error(`server startup: ${errors}`);});
  const a=await connect(true),b=await connect(false);
  const initial=await until(()=>a.frames.at(-1)?.private?.hand?.length&&a.frames.at(-1),'initial');
  await until(()=>b.frames.at(-1)?.private?.hand?.length,'opponent');
