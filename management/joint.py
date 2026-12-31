@@ -80,7 +80,7 @@ def update_deployment(root,controller_url,battle_url,web_url=None):
             except OSError:raise ValueError('联合服务或独立服务仍在运行，请先自行停止后更新')
         if os.path.lexists(root/'joint.endpoint'):
             port,instance,secret=_record(root/'joint.endpoint')
-            try:client_request(port,instance,secret,b'status',timeout=1)
+            try:client_request(port,instance,secret,b'status',timeout=(5 if os.name=='nt' else 1))
             except ConnectionRefusedError:pass
             else:raise ValueError('联合管理端点状态不明，未更改配置')
         if (root/'joint.sock').exists():
@@ -205,7 +205,7 @@ def run(root,args):
             legacy_sockpath.unlink()
         if os.path.lexists(sockpath):
             port,old_instance,old_secret=_record(sockpath)
-            try:client_request(port,old_instance,old_secret,b'status',timeout=1)
+            try:client_request(port,old_instance,old_secret,b'status',timeout=(5 if os.name=='nt' else 1))
             except ConnectionRefusedError:pass
             else:raise ValueError('联合管理端点仍在使用或状态未知')
             sockpath.unlink()
@@ -551,7 +551,7 @@ def _dev_reset(root,include_legacy,confirmation):
                 if not lock.is_file():raise ValueError('管理端点缺少可信锁，未处理：'+str(record))
                 reader=guards[path].read if os.name=='nt' else read_private_file
                 port,instance,secret=_record(record,reader=reader)
-                try:client_request(port,instance,secret,b'status',timeout=1)
+                try:client_request(port,instance,secret,b'status',timeout=(5 if os.name=='nt' else 1))
                 except ConnectionRefusedError:pass
                 else:raise ValueError('管理端点仍在使用或状态未知，未处理：'+str(record))
     except BaseException:

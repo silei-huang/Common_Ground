@@ -33,7 +33,7 @@ class AdminEndpoint:
                 else:
                     port, instance, secret = _record(self.path)
                     try:
-                        client_request(port, instance, secret, b'{"type":"pending_list"}', timeout=1)
+                        client_request(port, instance, secret, b'{"type":"pending_list"}', timeout=(5 if os.name=='nt' else 1))
                     except ConnectionRefusedError:
                         pass
                     else:

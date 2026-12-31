@@ -126,7 +126,7 @@ def serve(kind,directory,cmd,runtime=None):
     try:
         if os.path.lexists(sock):
             port,old_instance,old_secret=_record(sock)
-            try:client_request(port,old_instance,old_secret,b'status',timeout=1)
+            try:client_request(port,old_instance,old_secret,b'status',timeout=(5 if os.name=='nt' else 1))
             except ConnectionRefusedError:pass
             except TimeoutError as error:raise ValueError('stale management endpoint probe timed out; refusing uncertain endpoint') from error
             else:raise ValueError('组件已运行或旧管理端点状态未知')
