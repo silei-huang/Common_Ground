@@ -43,7 +43,7 @@ The existing general CI still triggers on push/pull request.
 For the same source checks used by general CI, run
 `python tests/run.py --group ci-main --group ci-platform --group browser --jobs 4`
 with the browser dependencies available. The isolated report records tool versions,
-output encoding, platform and whether build artifacts existed at the start; a missing
+output encoding, process and native system architecture, platform and whether build artifacts existed at the start; a missing
 browser version is recorded as unknown. It also records the source identity and test
 outcomes. Windows' independent low-user security check remains a separate privileged
 gate and must be run from an elevated session; it is not implied by the source checks.

@@ -8,6 +8,7 @@ import io
 import json
 import os
 import socket
+import socketserver
 import threading
 from collections import OrderedDict
 from pathlib import Path
@@ -15,6 +16,12 @@ from urllib.parse import unquote, urlsplit
 
 ROOT=Path(__file__).resolve().parent.parent
 DIST=ROOT/'client/dist'
+
+class BoundHTTPServer(http.server.ThreadingHTTPServer):
+    """Bind without HTTPServer's blocking reverse-DNS lookup during startup."""
+    def server_bind(self):
+        socketserver.TCPServer.server_bind(self)
+        self.server_name,self.server_port=self.server_address[:2]
 
 class Handler(http.server.SimpleHTTPRequestHandler):
     controller_url=None
@@ -95,7 +102,7 @@ def main():
     Handler.controller_url=args.controller_url
     if not (DIST/'index.html').is_file():raise SystemExit('客户端构建不存在，请先运行 npm --prefix client run build')
     try:
-        server_type=type('IPv6HTTPServer',(http.server.ThreadingHTTPServer,),{'address_family':socket.AF_INET6}) if ':' in args.host else http.server.ThreadingHTTPServer
+        server_type=type('IPv6HTTPServer',(BoundHTTPServer,),{'address_family':socket.AF_INET6}) if ':' in args.host else BoundHTTPServer
         mark("web.bind_begin")
         with server_type((args.host,args.port),Handler) as server:
             mark("web.listening")

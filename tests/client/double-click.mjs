@@ -40,7 +40,7 @@ try {
  const cfg=JSON.parse(await readFile('client/public/layout.json','utf8'));
  const layout=computeLayout(844,390,'mobile',cfg,{width:200,height:160},CALIBRATION),r=layout.cards[before.index+2],x=r.x+r.width/2,y=r.y+r.height/2;
  const cdp=await context.newCDPSession(page);
- for(let i=0;i<2;i++){await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y,id:1}]});await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await delay(80);}
+ for(let i=0;i<2;i++){const start=cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y,id:1}]});const end=cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await Promise.all([start,end]);}
  if(zero){await delay(350);assert.equal(await page.evaluate(()=>window.__m68Sent.filter(m=>m.type==='auto_cast_card').length),0);assert(await page.evaluate(id=>window.__m68Frames.at(-1).private.hand.some(c=>c.id===id),before.card.id));console.log('PASS insufficient mana double tap sends no cast and retains hand');}
  else {
  try{
@@ -53,7 +53,7 @@ try {
 }catch(error){
     console.error('double-click diagnostic',JSON.stringify(
         await page.evaluate(()=>({
-            sent:window.__m68Sent.slice(-20),
+            sent:window.__m68Sent.filter(m=>m.type!=='ack').slice(-20),
             hand:window.__m68Frames.at(-1)?.private?.hand,
             viewport:[innerWidth,innerHeight],
             canvas:[...document.querySelectorAll('canvas')].map(c=>({

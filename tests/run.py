@@ -31,6 +31,19 @@ from platform_support.secure_files import ensure_private_directory, ensure_priva
 def utc(): return dt.datetime.now(dt.timezone.utc).isoformat()
 
 
+def native_architecture():
+    if os.name!='nt':return platform.machine()
+    try:
+        import ctypes
+        machine=ctypes.c_ushort();native=ctypes.c_ushort()
+        kernel=ctypes.windll.kernel32
+        kernel.IsWow64Process2.argtypes=[ctypes.c_void_p,ctypes.POINTER(ctypes.c_ushort),ctypes.POINTER(ctypes.c_ushort)]
+        kernel.IsWow64Process2.restype=ctypes.c_int
+        if not kernel.IsWow64Process2(kernel.GetCurrentProcess(),ctypes.byref(machine),ctypes.byref(native)):return None
+        return {0x014c:'x86',0x8664:'x86_64',0xaa64:'arm64',0x01c4:'arm'}.get(native.value)
+    except (AttributeError,OSError):return None
+
+
 def environment_fingerprint(groups, ids, before):
     """Record versions and non-sensitive execution conditions, never environment values."""
     def version(command, pattern):
@@ -40,12 +53,22 @@ def environment_fingerprint(groups, ids, before):
             return match.group(0) if match else None
         except (OSError,subprocess.SubprocessError):return None
     browser=os.environ.get('CG_CHROME_PATH')
+    if not browser and os.environ.get('CG_BUNDLED_CHROMIUM'):
+        try:
+            browser=subprocess.run(['node','--input-type=module','-e',
+                "import {chromium} from './tests/browser-dependency.mjs';console.log(chromium.executablePath())"],
+                cwd=ROOT,capture_output=True,text=True,errors='replace',timeout=10,check=True).stdout.strip()
+        except (OSError,subprocess.SubprocessError):browser=None
     browser_version=version([browser,'--version'],r'(?:Chromium|Google Chrome|Chrome) [0-9.]+') if browser else None
-    if not browser_version and os.environ.get('CG_BUNDLED_CHROMIUM'):
-        browser_version=version(['node','--input-type=module','-e',
-            "import {chromium} from './tests/browser-dependency.mjs'; import {execFileSync} from 'node:child_process'; console.log(execFileSync(chromium.executablePath(),['--version'],{encoding:'utf8'}))"],
-            r'(?:Chromium|Google Chrome|Chrome) [0-9.]+')
+    if not browser_version and browser and os.name=='nt':
+        try:
+            import win32api
+            info=win32api.GetFileVersionInfo(browser,'\\')
+            ms,ls=info['FileVersionMS'],info['FileVersionLS']
+            browser_version='Chromium %d.%d.%d.%d'%(ms>>16,ms&0xffff,ls>>16,ls&0xffff)
+        except (ImportError,OSError,ValueError):pass
     return {'os':platform.system(),'os_release':platform.release(),'architecture':platform.machine(),
+            'native_architecture':native_architecture(),
             'python_version':platform.python_version(),'stdout_encoding':sys.stdout.encoding,
             'preferred_encoding':locale.getpreferredencoding(False),'utf8_mode':bool(sys.flags.utf8_mode),
             'node':version(['node','--version'],r'v[0-9.]+'),

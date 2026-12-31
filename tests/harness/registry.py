@@ -197,6 +197,7 @@ def definitions():
     tests.append(Test('security.windows_low_user', ('powershell.exe','-NoProfile','-NonInteractive','-File','tests/deployment/windows_low_user.ps1'), ('privileged',), ('win32',), requires=('powershell.exe','python:win32file'), depends=('build.server',), timeout=300, administrator=True,
                       covers=('tests/deployment/windows_low_user_fixture.py',)))
     tests.append(Test('deployment.windows_console_startup', ('{python}','tests/deployment/windows_console_startup.py','-v'), ('platform','full'), ('win32',), depends=('build.client',), timeout=120))
+    tests.append(Test('deployment.web_startup', ('{python}','tests/deployment/web_startup.py','-v'), ('unit','full'), timeout=120))
     # These historical scripts execute POSIX entry points or import pty; the
     # Windows deployment contract is covered by the native launcher suite.
     posix_deployment = ('bind','deployment','joint','packages','public','setup','supervisor','ui-cli-socket')
@@ -315,7 +316,7 @@ def definitions():
                           cleanup='owned Vite process; isolated browser profile and user home'))
     main_ci = {'build.components','managed.controller_unit','deployment.posix.lifecycle',
                'deployment.secure_files','deployment.security_fingerprint',
-               'deployment.posix.authorization','authorization.cors','authorization.wizard_private','rust.unit'}
+               'deployment.posix.authorization','authorization.cors','authorization.wizard_private','deployment.web_startup','rust.unit'}
     platform_ci = {'deployment.file_lock','deployment.file_lock_interop','deployment.lifecycle_gate',
                    'deployment.dev_reset','deployment.runtime_paths','deployment.windows_path_normalization',
                    'deployment.windows_entry','deployment.public_gate','deployment.process_control',
