@@ -3,3 +3,5 @@ tests/client/battle-session.mjs
 tests/client/default-config.mjs
 tests/client/default-deck.mjs
 tests/client/summon-placement.mjs
+
+tests/client/input-trace.mjs

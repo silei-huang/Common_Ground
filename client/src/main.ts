@@ -18,9 +18,9 @@ import {
   isHudPoint,
   canRequestAutoCard,
   moveCommand,
+  visibleSelections,
 } from "./interaction.ts";
 import { selfTargetIntent } from "./self-target.ts";
-import type { Selection } from "./interaction.ts";
 import {
   drawArena,
   drawFieldBackground,
@@ -54,6 +54,7 @@ import {
   indicatedTarget,
 } from "./preview.ts";
 import { diagnostics } from "./diagnostics";
+import { inputTrace } from "./input-trace";
 import { isSnapshot } from "./snapshot";
 import { worldToView, viewToWorld, facingToView } from "./viewpoint";
 import { StageNotice, noticeY } from "./notice";
@@ -116,6 +117,10 @@ async function startBattle(entry?: BattleEntry, existing?: WebSocket) {
     notice = new StageNotice();
   const interaction = new Interaction();
   let lastMoveAimAt = 0;
+  let presentedLayout: LayoutData | null = null;
+  let presentedTick: number | null = null;
+  let presentedSnapshot: Snapshot | null = null;
+  let presentedGeometry: {width: number; height: number; mode: string} | null = null;
   let snapshot: Snapshot | null = null,
     playerId: number | null = null,
     noticeUntil = 0,
@@ -178,9 +183,19 @@ async function startBattle(entry?: BattleEntry, existing?: WebSocket) {
       return null;
     }
   }
-  function send(input: Input) {
-    if (!snapshot?.result && socket?.readyState === WebSocket.OPEN)
+  function send(input: Input): boolean {
+    if (snapshot?.result || socket?.readyState !== WebSocket.OPEN) {
+      inputTrace("send.rejected", {type: input.type, tick: snapshot?.tick ?? null, connection: socket?.readyState ?? null});
+      return false;
+    }
+    try {
       socket.send(JSON.stringify(input));
+      inputTrace("send.submitted", {type: input.type, tick: snapshot?.tick ?? null});
+      return true;
+    } catch {
+      inputTrace("send.failed", {type: input.type, tick: snapshot?.tick ?? null});
+      return false;
+    }
   }
   rescueButton.onclick = () => {
     const own = snapshot?.players.find((p) => p.id === playerId),
@@ -209,6 +224,11 @@ async function startBattle(entry?: BattleEntry, existing?: WebSocket) {
     if (socket) socket.close();
     interaction.cancel();
     snapshot = null;
+    delete canvas.dataset.inputReady;
+    presentedLayout = null;
+    presentedTick = null;
+    presentedSnapshot = null;
+    presentedGeometry = null;
     playerId = null;
     queueRejections = 0;
     cardNotices.clear();
@@ -295,6 +315,7 @@ async function startBattle(entry?: BattleEntry, existing?: WebSocket) {
               if (data.result) cardNotices.clear();
               if (data.private.cast_queue_rejections > queueRejections) {
                 status.textContent = "出牌队列已满，请重试";
+                inputTrace("battle.queue_rejected", {tick: data.tick, count: data.private.cast_queue_rejections});
                 queueRejections = data.private.cast_queue_rejections;
               }
               if (notice.accept(data.mana_accelerated))
@@ -355,8 +376,10 @@ async function startBattle(entry?: BattleEntry, existing?: WebSocket) {
                 }),
               );
               metrics.snapshot(data.tick, bytes);
-            } else if (data.type === "error")
+            } else if (data.type === "error") {
+              inputTrace("server.error", {tick: snapshot?.tick ?? null});
               status.textContent = `连接失败：${data.message}`;
+            }
           } catch {
             status.textContent = "收到无法解析的数据";
           }
@@ -373,6 +396,8 @@ async function startBattle(entry?: BattleEntry, existing?: WebSocket) {
     current.onclose = () => {
       if (socket !== current) return;
       interaction.cancel();
+      delete canvas.dataset.inputReady;
+      inputTrace("connection.closed", {tick: snapshot?.tick ?? null});
       if (snapshot?.result) return;
       if (!entry || recovering) {
         status.textContent = "连接已断开";
@@ -437,17 +462,32 @@ async function startBattle(entry?: BattleEntry, existing?: WebSocket) {
     if (own && ownBoarActive() && socket.readyState === WebSocket.OPEN)
       send({ type: "move", source: "hud_tap", ...own.position });
   };
+  function geometryMatchesPresentation() {
+    const r = canvas.getBoundingClientRect();
+    return !!presentedGeometry && r.width === presentedGeometry.width && r.height === presentedGeometry.height && mode() === presentedGeometry.mode;
+  }
+  function inputLayout() {
+    return geometryMatchesPresentation() ? presentedLayout : null;
+  }
+  function inputReady(l: LayoutData | null) {
+    return !!l && !!presentedSnapshot && !!snapshot && !snapshot.result &&
+      playerId !== null && snapshot.players.some(p => p.id === playerId) &&
+      socket?.readyState === WebSocket.OPEN;
+  }
   canvas.addEventListener("pointerdown", (e) => {
-    const l = current();
+    const l = inputLayout();
+    inputTrace("battle.down", {pointer: e.pointerId, tick: snapshot?.tick ?? null, presentedTick, ready: inputReady(l), drag: interaction.drag?.pointer ?? null});
     if (
       !l ||
       !snapshot ||
-      snapshot.result ||
-      playerId === null ||
-      socket.readyState !== WebSocket.OPEN
-    )
+      !presentedSnapshot ||
+      !inputReady(l)
+    ) {
+      inputTrace("battle.down_rejected", {pointer: e.pointerId, geometry: !!l, snapshot: !!snapshot, presented: !!presentedSnapshot, player: playerId, connection: socket?.readyState ?? null});
       return;
+    }
     if (snapshot.teammate && contains(teammateHudRect(l), local(e))) {
+      inputTrace("battle.down_rejected", {pointer: e.pointerId, reason: "teammate_hud"});
       interaction.discardTapHistory();
       return;
     }
@@ -455,26 +495,21 @@ async function startBattle(entry?: BattleEntry, existing?: WebSocket) {
     if (contains(l.echo, point) || (lastCard && contains(l.cancel, point) &&
         (point.x < l.cards[0].x || point.x > lastCard.x + lastCard.width)))
       sendBoarHudTap();
-    const p = snapshot.private;
-    const slots: (Selection | null)[] = [
-      p.move_cards > 0 ? { type: "move", card_id: 0 } : null,
-      p.companion && p.companion_ready
-        ? { type: "cast_companion", card_id: p.companion.id }
-        : null,
-      ...Array.from({ length: 4 }, (_, i) =>
-        p.hand[i]
-          ? { type: "cast_card" as const, card_id: p.hand[i].id }
-          : null,
-      ),
-      null,
-    ];
+    const p = presentedSnapshot.private;
+    const slots = visibleSelections(p);
     const result = interaction.begin(e.pointerId, local(e), l, slots);
+    inputTrace("battle.begin", {pointer: e.pointerId, result, card: interaction.drag?.selection.card_id ?? null, tick: snapshot.tick});
+    if (result === "none") {
+      const slot = l.cards.findIndex(r => contains(r, point));
+      inputTrace("battle.begin_rejected", {pointer: e.pointerId, reason: interaction.drag ? "drag_owned" : slot >= 0 ? "empty_slot" : isHudPoint(l, point) ? "hud" : "outside", slot});
+    }
     if (result === "drag") {
       metrics.input(`开始 ${interaction.drag?.selection.card_id ?? "—"}`);
       try {
         canvas.setPointerCapture(e.pointerId);
       } catch {
         interaction.cancel(e.pointerId);
+        inputTrace("battle.capture_failed", {pointer: e.pointerId});
         metrics.input("无法捕获触点，操作已取消");
       }
     }
@@ -488,12 +523,13 @@ async function startBattle(entry?: BattleEntry, existing?: WebSocket) {
           own.hit_radius
       )
         send(moveCommand(target, "ground_click", snapshot.private.move_source_supported === true));
+      else inputTrace("battle.move_rejected", {source: "ground_click", reason: !target ? "projection" : !own ? "owner_missing" : "inside_owner", pointer: e.pointerId});
     }
   });
   canvas.addEventListener("pointermove", (e) => {
     const point = local(e);
     interaction.update(e.pointerId, point);
-    const layout = current(), own = snapshot?.players.find((u) => u.id === playerId);
+    const layout = inputLayout(), own = snapshot?.players.find((u) => u.id === playerId);
     if (!layout || !snapshot || !own || snapshot.result || socket.readyState !== WebSocket.OPEN ||
         interaction.drag?.pointer !== e.pointerId || interaction.drag.selection.type !== "move" ||
         !isBattlePoint(layout, point) || performance.now() - lastMoveAimAt < 50 ||
@@ -502,14 +538,17 @@ async function startBattle(entry?: BattleEntry, existing?: WebSocket) {
     if (target) { lastMoveAimAt = performance.now(); send({ type: "move", source: "card_aim", ...target }); }
   });
   canvas.addEventListener("pointerup", (e) => {
-    const l = current(),
+    const l = inputLayout(),
       drag = interaction.drag;
+    inputTrace("battle.up", {pointer: e.pointerId, owner: drag?.pointer ?? null, card: drag?.selection.card_id ?? null, tick: snapshot?.tick ?? null});
     if (!l) {
       interaction.cancel(e.pointerId);
       if (drag?.pointer === e.pointerId) metrics.input("松手时布局不可用");
+      inputTrace("battle.up_rejected", {pointer: e.pointerId, reason: "geometry"});
       return;
     }
     if (snapshot?.teammate && contains(teammateHudRect(l), local(e))) {
+      inputTrace("battle.up_rejected", {pointer: e.pointerId, reason: "teammate_hud"});
       interaction.cancel(e.pointerId);
       return;
     }
@@ -543,20 +582,22 @@ async function startBattle(entry?: BattleEntry, existing?: WebSocket) {
             snapshot.private.companion_ready;
       interaction.cancel(e.pointerId);
       if (valid) {
-        send({
+        const submitted = send({
           type:
             auto.type === "cast_card"
               ? "auto_cast_card"
               : "auto_cast_companion",
           card_id: auto.card_id,
         });
-        metrics.input(`自动释放 ${auto.card_id}，等待服务端处理`);
-      }
+        metrics.input(submitted ? `自动释放 ${auto.card_id} 已提交，等待服务端处理` : `自动释放 ${auto.card_id} 未提交`);
+      } else inputTrace("battle.auto_rejected", {pointer: e.pointerId, card: auto.card_id, reason: "card_or_owner_unavailable"});
       return;
     }
+    if (auto) inputTrace("battle.auto_rejected", {pointer: e.pointerId, card: auto.card_id, reason: "battle_or_connection_unavailable"});
     const selection = interaction.end(e.pointerId, local(e), l);
     if (!selection || !snapshot) {
       if (drag?.pointer === e.pointerId) metrics.input("松手未在可施法区域");
+      inputTrace("battle.up_rejected", {pointer: e.pointerId, reason: !snapshot ? "snapshot_missing" : drag?.pointer !== e.pointerId ? "no_owned_drag" : "outside_cast_area"});
       return;
     }
     const p = snapshot.private;
@@ -574,6 +615,7 @@ async function startBattle(entry?: BattleEntry, existing?: WebSocket) {
           own.hit_radius
       )
         send(moveCommand(target, "card_drag", snapshot.private.move_source_supported === true));
+      else inputTrace("battle.move_rejected", {source: "card_drag", pointer: e.pointerId, reason: !target ? "projection" : !own ? "owner_missing" : p.move_cards <= 0 ? "no_move_cards" : own.downed ? "downed" : snapshot.result ? "battle_finished" : socket.readyState !== WebSocket.OPEN ? "connection" : "inside_owner"});
       return;
     }
     const valid =
@@ -582,13 +624,16 @@ async function startBattle(entry?: BattleEntry, existing?: WebSocket) {
         : p.companion?.id === selection.card_id && p.companion_ready;
     if (!valid) {
       metrics.input(`卡牌 ${selection.card_id} 已不在可用槽位`);
+      inputTrace("battle.card_rejected", {card: selection.card_id, tick: snapshot.tick});
       return;
     }
     if (!target) {
+      inputTrace("battle.up_rejected", {pointer: e.pointerId, reason: "projection"});
       metrics.input("松手坐标转换失败");
       return;
     }
     if (socket.readyState !== WebSocket.OPEN) {
+      inputTrace("battle.up_rejected", {pointer: e.pointerId, reason: "connection"});
       metrics.input("连接未就绪，未发送");
       return;
     }
@@ -607,14 +652,14 @@ async function startBattle(entry?: BattleEntry, existing?: WebSocket) {
         l.projection,
         cfg.unitPointRadius,
       );
-    send({
+    const submitted = send({
       ...selection,
       ...target,
       ...(selfTarget ? { target_self: true } : {}),
     });
-    metrics.input(`已发送 ${selection.card_id}，等待服务端处理`);
+    metrics.input(submitted ? `已提交 ${selection.card_id}，等待服务端处理` : `未提交 ${selection.card_id}，连接不可用`);
   });
-  const cancelInput = () => interaction.cancel();
+  const cancelInput = () => { inputTrace("battle.cancel", {owner: interaction.drag?.pointer ?? null}); interaction.cancel(); };
   const visibilityInput = () => {
     visualEffects.clearActive();
     projectileFeedback.clearPending();
@@ -1086,6 +1131,13 @@ async function startBattle(entry?: BattleEntry, existing?: WebSocket) {
         );
       }
     }
+    if (snapshot && l) { presentedLayout = l; presentedTick = snapshot.tick; presentedSnapshot = snapshot; presentedGeometry = {width: r.width, height: r.height, mode: mode()}; }
+    else { presentedLayout = null; presentedSnapshot = null; presentedGeometry = null; presentedTick = null; }
+    const ready = inputReady(inputLayout());
+    if (ready && canvas.dataset.inputReady !== "true") {
+      canvas.dataset.inputReady = "true";
+      inputTrace("battle.rendered_ready", {tick: snapshot!.tick});
+    } else if (!ready) delete canvas.dataset.inputReady;
     requestAnimationFrame(render);
   }
   requestAnimationFrame(render);

@@ -1,4 +1,5 @@
 import { isEchoId } from "./echo-identity.ts";
+import { inputTrace } from "./input-trace";
 import type { Definitions, Echo, LoadoutCard, PlayerLoadout } from "./loadout";
 import { validateLoadout } from "./loadout";
 import { drawCardFace } from "./hud";
@@ -54,6 +55,7 @@ export function mountLoadoutEditor(
   let renderPending = false;
   function cancelDrag() {
     if (!drag) return;
+    inputTrace("deck.cancel", {pointer: drag.id, moved: drag.moved});
     drag.preview?.remove();
     drag = null;
     if (renderPending) {
@@ -570,7 +572,8 @@ export function mountLoadoutEditor(
     }
     if (!c) return;
     el.onpointerdown = (e) => {
-      if (drag || locked) return;
+      if (drag || locked) { inputTrace("deck.rejected", {pointer: e.pointerId, locked, owner: drag?.id ?? null}); return; }
+      inputTrace("deck.begin", {pointer: e.pointerId, zone, index});
       const rect = el.getBoundingClientRect();
       drag = {
         id: e.pointerId,
@@ -621,7 +624,8 @@ export function mountLoadoutEditor(
     };
     el.onpointerup = (e) => {
       if (!drag || drag.id !== e.pointerId) return;
-      const moved = drag.moved;
+      const moved = drag.moved || Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 6;
+      inputTrace("deck.end", {pointer: e.pointerId, zone, index, moved});
       drag.preview?.remove();
       drag = null;
       if (!moved) {
@@ -806,6 +810,7 @@ export function mountLoadoutEditor(
     }
   }
   function render() {
+    inputTrace("deck.render", {locked, dragging: drag !== null, mode});
     if (panel.hidden) return;
     if (drag) {
       renderPending = true;

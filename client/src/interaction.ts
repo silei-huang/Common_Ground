@@ -9,6 +9,15 @@ export type Selection = {
   type: "cast_card" | "cast_companion" | "move";
   card_id: number;
 };
+/** Resolve the slots from the last frame the player could see. */
+export function visibleSelections(p: Private): (Selection | null)[] {
+  return [
+    p.move_cards > 0 ? { type: "move", card_id: 0 } : null,
+    p.companion && p.companion_ready ? { type: "cast_companion", card_id: p.companion.id } : null,
+    ...Array.from({ length: 4 }, (_, i) => p.hand[i] ? { type: "cast_card" as const, card_id: p.hand[i].id } : null),
+    null,
+  ];
+}
 export type Drag = {
   pointer: number;
   selection: Selection;
@@ -106,6 +115,7 @@ export class Interaction {
     layout: LayoutData,
     time: number,
   ): Selection | null {
+    if (this.drag?.pointer !== pointer) return null;
     const drag = this.drag,
       start = this.tapStart;
     this.tapStart = null;

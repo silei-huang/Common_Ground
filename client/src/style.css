@@ -28,6 +28,7 @@ body,
 #debug {
   position: absolute;
   z-index: 2;
+  pointer-events: none;
   top: env(safe-area-inset-top);
   left: env(safe-area-inset-left);
   display: flex;
@@ -39,6 +40,9 @@ body,
   font-size: 11px;
   max-width: 35%;
   flex-wrap: wrap;
+}
+#debug button, #debug label, #debug details {
+  pointer-events: auto;
 }
 #debug details span {
   display: block;

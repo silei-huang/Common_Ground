@@ -18,6 +18,9 @@ const {isBattlePoint}=await import('../../client/src/interaction.ts');
  assert(!canRequestAutoCard({...card,kind:'spell_copy',effect_kind:null},p,owner));
 }
 {
+ const isolated=new Interaction();
+ assert.equal(isolated.begin(10,start,l,slots),'drag');assert.equal(isolated.doubleTap(99,start,l,900),null);assert.equal(isolated.doubleTap(10,start,l,1000),null);isolated.end(10,start,l);
+ assert.equal(isolated.begin(11,start,l,slots),'drag');assert.equal(isolated.doubleTap(98,start,l,1100),null);assert.deepEqual(isolated.doubleTap(11,start,l,1200),slot);isolated.cancel(11);
  const click=new Interaction();
  assert.equal(click.begin(1,start,l,slots),'drag');assert.equal(click.doubleTap(1,start,l,1000),null);click.end(1,start,l);
  assert.equal(click.begin(2,start,l,slots),'drag');assert.deepEqual(click.doubleTap(2,start,l,1200),slot);click.cancel(2);
@@ -54,3 +57,10 @@ for(const mode of ['mobile','desktop']){
  assert.equal(input.end(32,start,l),null);
  assert.equal(input.begin(33,start,l,[null,null,null,null,null,null,null]),'none');
 }
+
+// A newer received hand must not change the identity represented by the last rendered slots.
+const {visibleSelections}=await import('../../client/src/interaction.ts');
+const shown={move_cards:1,companion:null,companion_ready:false,hand:[{id:100}]};
+const newer={...shown,hand:[{id:101}]};
+const shownSlots=visibleSelections(shown);assert.equal(shownSlots[2].card_id,100);assert.equal(visibleSelections(newer)[2].card_id,101);
+const frameInput=new Interaction();assert.equal(frameInput.begin(1,start,l,[null,null,shownSlots[2],null,null,null,null]),'drag');assert.equal(frameInput.end(1,field,l).card_id,100);
